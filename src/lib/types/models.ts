@@ -107,6 +107,13 @@ export interface GoModel {
 	/** models.dev's canonical model id (join key into the canonical layer). */
 	canonicalId: string | null;
 
+	/**
+	 * Gamefeel Benchmark v1.4 row for this model, or null when the benchmark
+	 * has no scored row for it. Kept OUT of `benchmarks`: the overall score is
+	 * a game-development average, not the general coding index.
+	 */
+	gamefeel: GamefeelScore | null;
+
 	/** models.dev publication status: "active", "deprecated", or null. */
 	modelsDevStatus: GoModelModelsDevStatus;
 
@@ -115,6 +122,7 @@ export interface GoModel {
 }
 
 import type { BurnRate } from '$lib/burn';
+import type { GamefeelScore } from '$lib/gamefeel';
 export type { BurnRate };
 
 /** Where model pricing data came from */
@@ -294,6 +302,13 @@ export interface BenchmarkSourceMeta {
 	 * derived scores instead of passing them off as the primary benchmark.
 	 */
 	field?: string;
+	/**
+	 * True when the value is a coarse third-party estimate rather than a
+	 * measured benchmark. Today that is the llm-stats `code` fallback: it is a
+	 * rounded category estimate, so the UI marks it `est.` instead of letting
+	 * it read as a real coding benchmark.
+	 */
+	estimate?: boolean;
 }
 
 /** Tracks which source each benchmark field was derived from. */
@@ -442,6 +457,24 @@ export interface GoModelEntry {
 	object: 'model';
 	created: number;
 	owned_by: 'opencode';
+	/** Display name from the Go API (e.g. "DeepSeek V4.1 Flash 1017"). */
+	name?: string;
+	/** models.dev canonical id (e.g. "deepseek/deepseek-v4.1-flash-1017"). */
+	canonical_id?: string;
+	description?: string;
+	family?: string;
+	open_weights?: boolean;
+	knowledge?: string;
+	release_date?: string;
+	last_updated?: string;
+	modalities?: { input: string[]; output: string[] };
+	capabilities?: {
+		tools?: { supported?: boolean };
+		reasoning?: { supported?: boolean; effort?: string[] };
+		structured_output?: boolean;
+	};
+	/** The Go API's authoritative per-model context and output caps. */
+	limit?: { context?: number; output?: number };
 }
 
 // llm-stats.com API response types

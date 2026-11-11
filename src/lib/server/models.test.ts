@@ -91,7 +91,11 @@ vi.mock('$lib/server/go-docs', async (importOriginal) => {
 });
 vi.mock('$lib/server/llm-stats', async (importOriginal) => ({
 	...(await importOriginal<typeof import('./llm-stats')>()),
-	fetchLlmStatsModels: async () => []
+	fetchLlmStatsModels: async () => [],
+	fetchLlmStatsBenchmarks: async () => []
+}));
+vi.mock('$lib/server/gamefeel', () => ({
+	fetchGamefeelRows: async () => []
 }));
 
 const { loadModelLifecycle, loadCatalogAudit, revalidateLifecycle } = await import('./models');

@@ -83,15 +83,32 @@ describe('catalogQualityAnchor', () => {
 			benchmarks: makeBenchmarks({
 				coding: 99,
 				_meta: {
-					coding: { source: 'llm-stats' },
-					reasoning: { source: 'llm-stats' },
-					math: { source: 'llm-stats' },
-					sweBenchVerified: { source: 'llm-stats' }
+					coding: { source: 'llm-stats', estimate: true },
+					reasoning: { source: 'llm-stats', estimate: true },
+					math: { source: 'llm-stats', estimate: true },
+					sweBenchVerified: { source: 'llm-stats', estimate: true }
 				}
 			})
 		});
 		const solid = makeGoModel({ id: 'solid', benchmarks: makeBenchmarks({ coding: 30 }) });
 		expect(catalogQualityAnchor([llmOnly, solid])?.id).toBe('solid');
+	});
+
+	it('accepts a measured llm-stats benchmark such as DeepSWE 1.1', () => {
+		const measured = makeGoModel({
+			id: 'measured',
+			benchmarks: makeBenchmarks({
+				coding: 77,
+				_meta: {
+					coding: { source: 'llm-stats', field: 'deepswe-1.1' },
+					reasoning: { source: null },
+					math: { source: null },
+					sweBenchVerified: { source: null }
+				}
+			})
+		});
+		const solid = makeGoModel({ id: 'solid', benchmarks: makeBenchmarks({ coding: 30 }) });
+		expect(catalogQualityAnchor([measured, solid])?.id).toBe('measured');
 	});
 
 	it('returns null when nothing qualifies', () => {

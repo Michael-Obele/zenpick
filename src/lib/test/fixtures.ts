@@ -86,6 +86,7 @@ export function makeGoModel(partial: Partial<GoModel> = {}): GoModel {
 		reasoningEfforts: null,
 		knowledgeCutoff: null,
 		canonicalId: null,
+		gamefeel: null,
 		modelsDevStatus: null,
 		fetchedAt: 0,
 		...partial

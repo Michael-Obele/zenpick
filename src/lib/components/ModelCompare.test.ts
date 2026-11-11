@@ -5,6 +5,8 @@ import { buildCatalogRows } from '$lib/catalog';
 import { resolveCompareEntries } from '$lib/compare-selection';
 import { toCompareModels } from '$lib/compare-model';
 import type { StackModel, StackPlan } from '$lib/stack/plans';
+import type { CanonicalBenchmarkRow } from '$lib/server/models';
+import type { GamefeelScore } from '$lib/gamefeel';
 import { makeBenchmarks, makeGoModel, makePricing } from '$lib/test/fixtures';
 
 /**
@@ -71,15 +73,39 @@ function staticPlan(models: StackModel[]): StackPlan {
 	};
 }
 
+function gamefeelScore(partial: Partial<GamefeelScore> = {}): GamefeelScore {
+	return {
+		model: 'Go Model',
+		effort: 'Max',
+		lab: 'Acme',
+		pricePerTaskUsd: 0.85,
+		create: 65,
+		bugfix: 54,
+		gamefeel: 37,
+		ideas: 32,
+		visuals: 55,
+		audio: 50,
+		re: 6.5,
+		overall: 42.8,
+		openWeights: true,
+		capturedOn: '2026-11-11',
+		...partial
+	};
+}
+
 const rows = buildCatalogRows([go], [staticPlan([stackModel()])]);
 const models = toCompareModels(resolveCompareEntries(rows, ['go:go-model', 'zed:zed-model']));
 
-function markup(): string {
+function renderBody(props: { models: typeof models; canonical?: CanonicalBenchmarkRow[] }): string {
 	return render(ModelCompare, {
-		props: { models, onRemove: () => {}, onMove: () => {} }
+		props: { ...props, onRemove: () => {}, onMove: () => {} }
 	})
 		.body.replaceAll(/<!--[\s\S]*?-->/g, '')
 		.replace(/\s+/g, ' ');
+}
+
+function markup(): string {
+	return renderBody({ models });
 }
 
 describe('ModelCompare', () => {
@@ -133,5 +159,83 @@ describe('ModelCompare', () => {
 
 		expect(body).toContain('Remove Zed Model (Zed Pro) from comparison');
 		expect(body).toContain('Move Zed Model (Zed Pro) one column left');
+	});
+
+	it('renders Gamefeel as its own benchmark with create and bugfix sub-scores', () => {
+		const gamefeelGo = makeGoModel({
+			...go,
+			gamefeel: gamefeelScore()
+		});
+		const gamefeelRows = buildCatalogRows([gamefeelGo], [staticPlan([stackModel()])]);
+		const gamefeelModels = toCompareModels(
+			resolveCompareEntries(gamefeelRows, ['go:go-model', 'zed:zed-model'])
+		);
+		const body = renderBody({ models: gamefeelModels });
+
+		expect(body).toContain('Gamefeel v1.4');
+		expect(body).toContain('Gamefeel · Coding create');
+		expect(body).toContain('Gamefeel · Coding bugfix');
+		expect(body).toContain('42.8');
+		expect(body).toContain('65.0');
+		expect(body).toContain('54.0');
+		expect(body).toContain('2026-11-11');
+	});
+
+	it('marks an llm-stats coding value as an estimate', () => {
+		const estimateGo = makeGoModel({
+			...go,
+			benchmarks: makeBenchmarks({
+				coding: 50,
+				reasoning: 60,
+				math: 50,
+				sweBenchVerified: 0.5,
+				_meta: {
+					coding: { source: 'llm-stats', estimate: true },
+					reasoning: { source: 'modelgrep' },
+					math: { source: 'modelgrep' },
+					sweBenchVerified: { source: 'modelgrep' }
+				}
+			})
+		});
+		const estimateRows = buildCatalogRows([estimateGo], [staticPlan([stackModel()])]);
+		const estimateModels = toCompareModels(
+			resolveCompareEntries(estimateRows, ['go:go-model', 'zed:zed-model'])
+		);
+
+		expect(renderBody({ models: estimateModels })).toContain('est.');
+	});
+
+	it('lists published benchmarks per model without merging metrics', () => {
+		const goTwo = makeGoModel({ ...go, id: 'go-two', name: 'Go Two' });
+		const twoRows = buildCatalogRows([go, goTwo], [staticPlan([stackModel()])]);
+		const twoModels = toCompareModels(resolveCompareEntries(twoRows, ['go:go-model', 'go:go-two']));
+		const canonical: CanonicalBenchmarkRow[] = [
+			{
+				id: 'go-model',
+				canonicalId: 'acme/one',
+				name: 'Terminal-Bench',
+				metric: null,
+				score: 42.3,
+				isPercentage: true,
+				comparable: false,
+				coverage: 2
+			},
+			{
+				id: 'go-two',
+				canonicalId: 'acme/two',
+				name: 'Terminal-Bench',
+				metric: 'pass@1',
+				score: 88.8,
+				isPercentage: true,
+				comparable: true,
+				coverage: 5
+			}
+		];
+		const body = renderBody({ models: twoModels, canonical });
+
+		expect(body).toContain('Published benchmarks');
+		expect(body).toContain('42.3%');
+		expect(body).toContain('88.8%');
+		expect(body).toContain('pass@1');
 	});
 });

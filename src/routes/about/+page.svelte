@@ -13,6 +13,7 @@
 	import StackPreview from '$lib/components/About/StackPreview.svelte';
 	import { getCatalogRows, getModels, getStackPlans } from '$lib/remote/models.remote';
 	import type { CatalogRow } from '$lib/catalog';
+	import { GAMEFEEL_META } from '$lib/gamefeel';
 	import {
 		ArrowRight,
 		ChevronLeft,
@@ -506,6 +507,19 @@
 				you switch to those plans, so a ranking never hides models the data cannot score.
 			</p>
 			<p>
+				Coding prefers the published <strong>DeepSWE 1.1</strong> dataset from llm-stats when the
+				model has it. Without that row it falls back to modelgrep's Artificial Analysis coding
+				index, then the other labelled fallbacks. Only the coarse llm-stats <code>code</code>
+				category score carries an <em>est.</em> tag, because that one is a rounded estimate rather than
+				a measured benchmark.
+			</p>
+			<p>
+				Gamefeel is its own benchmark: 12 unpublished games, scored on coding create, coding bugfix,
+				gamefeel and creativity. It gets its own column and its own compare rows, and it is never
+				blended into Coding. A dash means the benchmark has no scored row for that model, not that
+				it scored zero.
+			</p>
+			<p>
 				Go tags and thermal burn rates are inferred from upstream data. Migration hints compare
 				blended benchmarks against closed-source models from LLM Stats when it is available, plus
 				the current Zed Pro and Copilot Pro pages. Plan facts are different: prices, allowances,
@@ -573,6 +587,20 @@
 				(benchmark scores, rankings, and pricing), and used with attribution. The OpenCode Go catalog
 				comes from its docs and models.dev. Zed Pro and Copilot Pro plan facts come from the vendor pages
 				in the table below.
+			</p>
+			<p class="text-muted-foreground">
+				Gamefeel scores come from the
+				<a
+					href={GAMEFEEL_META.url}
+					target="_blank"
+					rel="noopener noreferrer"
+					class="inline-flex items-center gap-0.5 text-primary underline-offset-4 hover:underline dark:text-primary-strong"
+				>
+					{GAMEFEEL_META.label}
+					<ExternalLink class="size-3" />
+				</a>
+				and are shown with the date they were fetched. The benchmark is game-development specific, so
+				it is never blended into the general Coding score.
 			</p>
 			<p class="text-muted-foreground">
 				Everything ZenPick computes on top (scenario fit scores, burn rate tiers, migration hints)

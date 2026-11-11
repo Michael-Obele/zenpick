@@ -9,10 +9,11 @@
 	import BurnBadge from './BurnBadge.svelte';
 	import DeprecatedBadge from './DeprecatedBadge.svelte';
 	import BurnGauge from './BurnGauge.svelte';
+	import GamefeelDrawerSection from './GamefeelDrawerSection.svelte';
+	import ModelBenchmarkList from './ModelBenchmarkList.svelte';
 	import ModelScatterContext from './ModelScatterContext.svelte';
 	import CapabilitiesPanel from './CapabilitiesPanel.svelte';
 	import { llmStatsModelUrl } from '$lib/utils/llm-stats-url';
-	import { benchmarkToPercent, benchmarkSourceNote } from '$lib/compare-defaults';
 	import { formatCompact, detailRowsFor } from '$lib/utils';
 	import { isFreePricing } from '$lib/burn';
 	import { quotaFor, burnFor } from '$lib/plan';
@@ -48,11 +49,6 @@
 	 * DOM (the Sheet portals via `mount()`, which renders nothing under SSR).
 	 */
 	let detailRows = $derived(detailRowsFor(model));
-
-	function benchmarkBarWidth(value: number | null, max: number = 60): number {
-		if (!value || value < 1) return 0;
-		return Math.min(100, Math.round((value / Math.max(60, max)) * 100));
-	}
 
 	/** Price per 1M tokens, or "Free"/"—" for the free/unknown cases. */
 	function priceLabel(value: number | null, free: boolean): string {
@@ -191,36 +187,13 @@
 					</section>
 
 					<!-- Benchmarks -->
-					<section>
-						<h3 class="mb-2 text-sm font-medium text-muted-foreground">Benchmarks</h3>
-						<div class="space-y-3">
-							{#each [{ label: 'Coding', value: model.benchmarks.coding, note: benchmarkSourceNote(model.benchmarks._meta?.coding) }, { label: 'Reasoning', value: model.benchmarks.reasoning, note: null }, { label: 'Math', value: model.benchmarks.math, note: benchmarkSourceNote(model.benchmarks._meta?.math) }, { label: 'SciCode', value: benchmarkToPercent(model.benchmarks.sweBenchVerified, 'sweBenchVerified'), note: null }] as bench (bench.label)}
-								{#if bench.value !== null}
-									<div>
-										<div class="mb-1 flex justify-between text-sm">
-											<span class="text-muted-foreground">
-												{bench.label}
-												{#if bench.note}
-													<span class="ml-1 text-[10px] text-muted-foreground/70"
-														>via {bench.note}</span
-													>
-												{/if}
-											</span>
-											<span class="font-medium text-foreground tabular-nums"
-												>{bench.value.toFixed(1)}</span
-											>
-										</div>
-										<div class="h-2 w-full overflow-hidden rounded-full bg-muted">
-											<div
-												class="h-full rounded-full bg-violet-500"
-												style="width: {benchmarkBarWidth(bench.value)}%"
-											></div>
-										</div>
-									</div>
-								{/if}
-							{/each}
-						</div>
-					</section>
+					<ModelBenchmarkList {model} />
+
+					<!-- Gamefeel Benchmark v1.4 — game-development specific, kept
+					     out of the general benchmark bars above. -->
+					{#if model.gamefeel}
+						<GamefeelDrawerSection gamefeel={model.gamefeel} />
+					{/if}
 
 					<!-- Details -->
 					<section>

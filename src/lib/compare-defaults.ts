@@ -44,6 +44,7 @@ export function benchmarkToPercent(value: number | null | undefined, key: string
  * derived from when its headline metric is missing (see `server/blend.ts`).
  */
 const FALLBACK_FIELD_LABELS: Record<string, string> = {
+	'deepswe-1.1': 'DeepSWE 1.1',
 	livecodebench: 'LiveCodeBench',
 	scicode: 'SciCode',
 	gpqa: 'GPQA',
@@ -65,15 +66,15 @@ export function benchmarkSourceNote(meta: BenchmarkSourceMeta | undefined): stri
 }
 
 /**
- * True when the model has at least one benchmark field backed by
- * modelgrep/blended data. Models whose only evidence is an llm-stats
- * estimate (flagged `source: "llm-stats"`) are excluded from the quality
- * anchor: a catalog-wide "Top quality" claim must stand on solid data.
+ * True when the model has at least one benchmark field backed by a measured
+ * score. A model whose only evidence is a coarse llm-stats ESTIMATE is excluded
+ * from the quality anchor; a measured llm-stats benchmark (DeepSWE 1.1) is not
+ * an estimate, so it qualifies.
  */
 function hasSolidBenchmark(model: GoModel): boolean {
 	return QUALITY_KEYS.some((k) => {
-		const source = model.benchmarks._meta?.[k]?.source;
-		return !source || source !== 'llm-stats';
+		const meta = model.benchmarks._meta?.[k];
+		return !(meta?.source === 'llm-stats' && meta.estimate);
 	});
 }
 

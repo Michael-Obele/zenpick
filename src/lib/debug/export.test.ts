@@ -167,6 +167,13 @@ describe('sectionMarkdown', () => {
 		expect(md).toContain('61.4');
 	});
 
+	it('benchmarks marks an llm-stats coding value as an estimate', () => {
+		const d = dataset();
+		d.models[0].benchmarks._meta!.coding = { source: 'llm-stats', estimate: true };
+
+		expect(sectionMarkdown('benchmarks', d)).toContain('llm-stats (est.)');
+	});
+
 	it('quota marks an unlimited model', () => {
 		const md = sectionMarkdown('quota', dataset());
 		expect(md).toContain('Unlimited');

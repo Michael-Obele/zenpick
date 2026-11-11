@@ -7,9 +7,19 @@
  */
 
 import type { LlmStatsModel } from '$lib/types/models';
+import type { LlmStatsBenchmarkModel } from '$lib/llm-stats-benchmarks';
 import { goIdToName } from './opencode-go';
 
 const LLM_STATS_BASE = 'https://api.llm-stats.com/stats/v1/models';
+
+/**
+ * Leaderboard endpoint — the only llm-stats endpoint that carries the
+ * individual dataset rows. One call returns every model with its benchmark
+ * list, so the Coding line can use DeepSWE 1.1 instead of the rounded
+ * `top_scores.code` category score.
+ */
+const LLM_STATS_LEADERBOARD =
+	'https://api.llm-stats.com/leaderboard/models/full?includeBenchmarks=true&justCanonicals=false';
 
 /**
  * Fetch all models from the LLM Stats API (the full catalog, every org).
@@ -59,6 +69,48 @@ export async function fetchLlmStatsModels(apiKey: string): Promise<LlmStatsModel
 		return allModels;
 	} catch (e) {
 		console.error('[llm-stats] fetch failed:', e instanceof Error ? e.message : String(e));
+		return [];
+	}
+}
+
+/**
+ * Fetch the leaderboard rows with their individual benchmark datasets.
+ *
+ * Kept separate from `fetchLlmStatsModels`: the `/stats/v1/models` list is the
+ * metadata surface the rest of the pipeline expects, while this endpoint is the
+ * benchmark ledger. A failure here must not empty the model catalog, so it
+ * degrades to `[]` and the Coding line keeps its existing blend fallbacks.
+ */
+export async function fetchLlmStatsBenchmarks(apiKey: string): Promise<LlmStatsBenchmarkModel[]> {
+	try {
+		const res = await fetch(LLM_STATS_LEADERBOARD, {
+			headers: {
+				Authorization: `Bearer ${apiKey}`,
+				Accept: 'application/json'
+			},
+			signal: AbortSignal.timeout(90_000)
+		});
+		if (!res.ok) {
+			console.error(`[llm-stats] leaderboard returned ${res.status}: ${res.statusText}`);
+			return [];
+		}
+
+		const data = await res.json();
+		if (!Array.isArray(data)) {
+			console.error('[llm-stats] leaderboard: unexpected payload');
+			return [];
+		}
+
+		const models = data.filter(
+			(model): model is LlmStatsBenchmarkModel =>
+				typeof model?.model_id === 'string' &&
+				typeof model?.name === 'string' &&
+				Array.isArray(model?.benchmarks)
+		);
+		console.log(`[llm-stats] leaderboard benchmarks: ${models.length} models`);
+		return models;
+	} catch (e) {
+		console.error('[llm-stats] leaderboard failed:', e instanceof Error ? e.message : String(e));
 		return [];
 	}
 }

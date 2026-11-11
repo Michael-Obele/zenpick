@@ -11,17 +11,23 @@
  * wrapper around `loadModels` / `loadFrontierSnapshot`.
  */
 
-import { cacheGet, cacheSet, MODELS_TTL, GO_DOCS_PRICING_TTL } from '$lib/cache';
+import { cacheGet, cacheSet, cacheClear, MODELS_TTL, GO_DOCS_PRICING_TTL } from '$lib/cache';
 import { dev } from '$app/environment';
 import { fetchGoModels } from '$lib/server/opencode-go';
 import { fetchModelgrepModels, fuzzyMatchModelgrep } from '$lib/server/modelgrep';
 import { fetchGoDocsData, emptyGoDocsData, withModelsDevDrift } from '$lib/server/go-docs';
 import {
 	fetchLlmStatsModels,
+	fetchLlmStatsBenchmarks,
 	filterFrontierModels,
 	matchLlmStatsModel,
 	FRONTIER_MAX_AGE_DAYS
 } from '$lib/server/llm-stats';
+import {
+	matchLlmStatsBenchmarkModel,
+	selectCodingBenchmark,
+	type LlmStatsBenchmarkModel
+} from '$lib/llm-stats-benchmarks';
 import { inferModel, inferMigrationHints } from '$lib/server/inference';
 import { buildPlanFrontierCandidates } from '$lib/server/frontier';
 import { mergeFrontierCandidates } from '$lib/frontier';
@@ -35,6 +41,8 @@ import {
 } from '$lib/server/models-dev';
 import { inferBurnDetails, deriveBurnScale } from '$lib/server/burn';
 import { blendBenchmarks } from '$lib/server/blend';
+import { fetchGamefeelRows } from '$lib/server/gamefeel';
+import { buildGamefeelIndex, lookupGamefeel, type GamefeelRow } from '$lib/gamefeel';
 import {
 	fetchGoLifecycle,
 	type GoLifecycle,
@@ -244,6 +252,79 @@ export async function loadModelLifecycle(): Promise<ModelLifecycleReport> {
 }
 
 /**
+ * Canonical benchmark rows for the compare page, joined to the live Go catalog.
+ *
+ * Deliberately separate from `loadModelLifecycle`: the ledger also sweeps ~140
+ * Atom feeds, which the compare page must never wait for. This loader reads the
+ * same `models.json` canonical layer and the same `buildBenchmarkIndex`, but
+ * only flattens the benchmark rows. Cached for `MODELS_TTL` (6h) so it tracks
+ * catalog additions without waiting for the ledger's 24h sweep.
+ *
+ * The rows stay metric-qualified. The UI lists them per model and never crowns
+ * a winner across different `name|metric` pairs, which is what keeps
+ * Terminal-Bench 4.0 (42.3) and Terminal-Bench 2.1 (88.8) from being read as a
+ * head-to-head.
+ */
+export async function loadCanonicalBenchmarkRows(): Promise<CanonicalBenchmarkRow[]> {
+	return loadCached(CANONICAL_ROWS_CACHE_KEY, buildCanonicalBenchmarkRows, []);
+}
+
+async function buildCanonicalBenchmarkRows(): Promise<CachedBuild<CanonicalBenchmarkRow[]>> {
+	const [models, canonical] = await Promise.all([
+		loadModels().catch((e: unknown) => {
+			const msg = e instanceof Error ? e.message : String(e);
+			console.error('[models] canonical rows: model catalog failed:', msg);
+			return [] as GoModel[];
+		}),
+		fetchCanonicalBenchmarks().catch((e: unknown) => {
+			const msg = e instanceof Error ? e.message : String(e);
+			console.error('[models] canonical rows: models.json failed:', msg);
+			return new Map<string, CanonicalModel>();
+		})
+	]);
+
+	const index = buildBenchmarkIndex(
+		canonical,
+		models.map((model) => ({ id: model.id, canonicalId: model.canonicalId }))
+	);
+	const data = flattenCanonicalBenchmarkRows(index, models);
+	// An empty catalog or canonical layer must not be pinned for hours: retry
+	// soon so the next compare view can recover.
+	const degraded = models.length === 0 || canonical.size === 0;
+	return { data, ttl: degraded ? DEGRADED_MODELS_TTL : MODELS_TTL };
+}
+
+/** Flatten the canonical index into one row per model × benchmark. */
+function flattenCanonicalBenchmarkRows(
+	index: CanonicalBenchmarkIndex,
+	models: GoModel[]
+): CanonicalBenchmarkRow[] {
+	const rows: CanonicalBenchmarkRow[] = [];
+	for (const model of models) {
+		const benchmarks = index.byModel.get(model.id);
+		if (!benchmarks?.length || !model.canonicalId) continue;
+		for (const benchmark of benchmarks) {
+			rows.push({
+				id: model.id,
+				canonicalId: model.canonicalId,
+				name: benchmark.name,
+				metric: benchmark.metric,
+				score: benchmark.score,
+				isPercentage: benchmark.isPercentage,
+				comparable: index.comparable.has(benchmarkKey(benchmark.name, benchmark.metric)),
+				coverage: benchmark.coverage
+			});
+		}
+	}
+	return rows.sort(
+		(a, b) =>
+			a.id.localeCompare(b.id) ||
+			a.name.localeCompare(b.name) ||
+			(a.metric ?? '').localeCompare(b.metric ?? '')
+	);
+}
+
+/**
  * Force a lifecycle rebuild, ignoring the 24h TTL — the operator escape hatch
  * for the one gap the default refresh leaves.
  *
@@ -270,8 +351,9 @@ export async function revalidateLifecycle(): Promise<ModelLifecycleReport> {
 	try {
 		const { data, ttl } = await buildModelLifecycle();
 		cacheSet(LIFECYCLE_CACHE_KEY, data, ttl);
-		// The standalone benchmark cache is gone (its only caller now reads
-		// `lifecycle.benchmarks`), so there is nothing else to invalidate here.
+		// The compare page reads a separate canonical-row cache; clear it too so
+		// an explicit lifecycle revalidation cannot leave it a rebuild behind.
+		cacheClear(CANONICAL_ROWS_CACHE_KEY);
 		return data;
 	} catch (e: unknown) {
 		const msg = e instanceof Error ? e.message : String(e);
@@ -472,39 +554,57 @@ function flattenBenchmarks(
  * half-populated catalog.
  */
 export async function revalidateModels(): Promise<GoModel[]> {
+	cacheClear(CANONICAL_ROWS_CACHE_KEY);
 	return refreshCache();
 }
 
 async function refreshCache(): Promise<GoModel[]> {
-	const [goModels, mgResult, docsData, lsModels, mdCatalog] = await Promise.all([
-		fetchGoModels(),
-		fetchModelgrepModels().catch((e: unknown) => {
-			const msg = e instanceof Error ? e.message : String(e);
-			console.error('[refreshCache] modelgrep failed:', msg);
-			return { byId: new Map(), all: [] };
-		}),
-		fetchGoDocsData().catch((e: unknown) => {
-			const msg = e instanceof Error ? e.message : String(e);
-			console.error('[refreshCache] go-docs failed:', msg);
-			return emptyGoDocsData();
-		}),
-		fetchLlmStatsModels(LLM_STATS_API_KEY).catch((e: unknown) => {
-			const msg = e instanceof Error ? e.message : String(e);
-			console.error('[refreshCache] llm-stats failed:', msg);
-			return [] as LlmStatsModel[];
-		}),
-		// models.dev is ADVISORY: it enriches fields and corrects open-weight
-		// verdicts, but never changes which models are shown. A failure here
-		// must not break the catalog, so it degrades to an empty catalog and
-		// every model falls back to the existing heuristics. (`fetchModelsDevCatalog`
-		// already serves the last known-good catalog on a fetch failure — this
-		// catch only fires when there is nothing cached yet.)
-		fetchModelsDevCatalog().catch((e: unknown) => {
-			const msg = e instanceof Error ? e.message : String(e);
-			console.error('[refreshCache] models.dev failed:', msg);
-			return emptyModelsDevCatalog();
-		})
-	]);
+	const [goModels, mgResult, docsData, lsModels, mdCatalog, gamefeelRows, llmBenchmarks] =
+		await Promise.all([
+			fetchGoModels(),
+			fetchModelgrepModels().catch((e: unknown) => {
+				const msg = e instanceof Error ? e.message : String(e);
+				console.error('[refreshCache] modelgrep failed:', msg);
+				return { byId: new Map(), all: [] };
+			}),
+			fetchGoDocsData().catch((e: unknown) => {
+				const msg = e instanceof Error ? e.message : String(e);
+				console.error('[refreshCache] go-docs failed:', msg);
+				return emptyGoDocsData();
+			}),
+			fetchLlmStatsModels(LLM_STATS_API_KEY).catch((e: unknown) => {
+				const msg = e instanceof Error ? e.message : String(e);
+				console.error('[refreshCache] llm-stats failed:', msg);
+				return [] as LlmStatsModel[];
+			}),
+			// models.dev is ADVISORY: it enriches fields and corrects open-weight
+			// verdicts, but never changes which models are shown. A failure here
+			// must not break the catalog, so it degrades to an empty catalog and
+			// every model falls back to the existing heuristics. (`fetchModelsDevCatalog`
+			// already serves the last known-good catalog on a fetch failure — this
+			// catch only fires when there is nothing cached yet.)
+			fetchModelsDevCatalog().catch((e: unknown) => {
+				const msg = e instanceof Error ? e.message : String(e);
+				console.error('[refreshCache] models.dev failed:', msg);
+				return emptyModelsDevCatalog();
+			}),
+			// Gamefeel is an OPTIONAL third-party benchmark. A failed fetch leaves
+			// every `gamefeel` field null (the UI renders an em dash) instead of
+			// breaking the catalog refresh.
+			fetchGamefeelRows().catch((e: unknown) => {
+				const msg = e instanceof Error ? e.message : String(e);
+				console.error('[refreshCache] gamefeel failed:', msg);
+				return [] as GamefeelRow[];
+			}),
+			// LLM Stats' leaderboard ledger is the ONLY source with the individual
+			// coding datasets (DeepSWE 1.1, Terminal-Bench, SWE-bench Pro). A failed
+			// fetch leaves the existing `top_scores.code` fallback in place.
+			fetchLlmStatsBenchmarks(LLM_STATS_API_KEY).catch((e: unknown) => {
+				const msg = e instanceof Error ? e.message : String(e);
+				console.error('[refreshCache] llm-stats benchmarks failed:', msg);
+				return [] as LlmStatsBenchmarkModel[];
+			})
+		]);
 
 	const docsPricing = docsData.pricing;
 	const docsUsage = docsData.usageLimits;
@@ -562,7 +662,7 @@ async function refreshCache(): Promise<GoModel[]> {
 	// empty — and the catalog gets the short TTL below.
 	const degraded = isModelsDevDegraded(mdCatalog);
 	console.log(
-		`[refreshCache] goModels=${goModels.length} official=${officialModels.length} modelgrepModels=${mgResult.byId.size} docsModels=${Object.keys(docsPricing).length} llmStats=${lsModels.length} frontier=${frontierCandidates.length} (llm-stats=${lsFrontierCandidates.length} plans=${planFrontierCandidates.length}) modelsDevGo=${mdCatalog.byId.size} modelsDevZen=${mdCatalog.zenById.size} modelsDevDegraded=${degraded}`
+		`[refreshCache] goModels=${goModels.length} official=${officialModels.length} modelgrepModels=${mgResult.byId.size} docsModels=${Object.keys(docsPricing).length} llmStats=${lsModels.length} llmBench=${llmBenchmarks.length} gamefeel=${gamefeelRows.length} frontier=${frontierCandidates.length} (llm-stats=${lsFrontierCandidates.length} plans=${planFrontierCandidates.length}) modelsDevGo=${mdCatalog.byId.size} modelsDevZen=${mdCatalog.zenById.size} modelsDevDegraded=${degraded}`
 	);
 
 	// Pre-match each Go model to its llm-stats counterpart against the FULL
@@ -586,6 +686,10 @@ async function refreshCache(): Promise<GoModel[]> {
 	const goScale = deriveBurnScale(Object.values(docsUsage.go).map((u) => u.requestsPer5h));
 	const plusScale = deriveBurnScale(Object.values(docsUsage.plus).map((u) => u.requestsPer5h));
 
+	// One index for the whole catalog: the join reads normalized names, and
+	// building it once keeps the per-model lookup cheap.
+	const gamefeelIndex = buildGamefeelIndex(gamefeelRows);
+
 	const enriched = filtered.map((gm) => {
 		// Fuzzy-match against modelgrep data (no hardcoded ID mapping)
 		const mgModel = fuzzyMatchModelgrep(gm.id, mgResult.all);
@@ -593,7 +697,7 @@ async function refreshCache(): Promise<GoModel[]> {
 		// Get pre-matched llm-stats model
 		const lsModel = lsMatchCache.get(gm.id) ?? null;
 
-		return inferModel(
+		const model = inferModel(
 			gm.id,
 			mgModel,
 			docsPricing,
@@ -603,8 +707,48 @@ async function refreshCache(): Promise<GoModel[]> {
 				go: { usage: docsUsage.go[gm.id] ?? null, scale: goScale },
 				plus: hasPlus ? { usage: docsUsage.plus[gm.id] ?? null, scale: plusScale } : null
 			},
-			resolveModelsDevEntry(mdCatalog, gm.id)
+			resolveModelsDevEntry(mdCatalog, gm.id),
+			gm
 		);
+
+		// Prefer the published DeepSWE 1.1 row over the rounded `top_scores.code`
+		// fallback. The field label keeps the source visible in the compare view.
+		const coding = selectCodingBenchmark(
+			matchLlmStatsBenchmarkModel(
+				{
+					id: gm.id,
+					name: model.name,
+					displayName: model.displayName,
+					llmStatsId: model.llmStatsId,
+					canonicalId: model.canonicalId
+				},
+				llmBenchmarks
+			)
+		);
+
+		return {
+			...model,
+			benchmarks: coding
+				? {
+						...model.benchmarks,
+						coding: coding.score,
+						_meta: {
+							...(model.benchmarks._meta ?? {
+								coding: { source: null },
+								reasoning: { source: null },
+								math: { source: null },
+								sweBenchVerified: { source: null }
+							}),
+							coding: { source: 'llm-stats' as const, field: coding.id }
+						}
+					}
+				: model.benchmarks,
+			gamefeel: lookupGamefeel(gamefeelIndex, {
+				id: gm.id,
+				name: model.name,
+				displayName: model.displayName
+			})
+		};
 	});
 
 	// A degraded catalog must not be pinned for the full 6h — a short TTL makes
@@ -654,6 +798,12 @@ const CACHE_KEY = `go-models-enriched:${fnv1a(
 		filterFrontierModels,
 		matchLlmStatsModel,
 		blendBenchmarks,
+		fetchLlmStatsBenchmarks,
+		matchLlmStatsBenchmarkModel,
+		selectCodingBenchmark,
+		fetchGamefeelRows,
+		buildGamefeelIndex,
+		lookupGamefeel,
 		inferModel,
 		inferBurnDetails,
 		deriveBurnScale,
@@ -713,6 +863,24 @@ const LIFECYCLE_CACHE_KEY = `model-lifecycle:${fnv1a(
 		buildModelLifecycle,
 		buildBenchmarkIndex,
 		flattenBenchmarks
+	]
+		.map((fn) => fn.toString())
+		.join('\n')
+)}`;
+
+/**
+ * Cache key for the compare page's canonical benchmark rows.
+ *
+ * Content-addressed like every other key: editing the flatten step, the join,
+ * or the models.json fetch invalidates it automatically.
+ */
+const CANONICAL_ROWS_CACHE_KEY = `canonical-benchmark-rows:${fnv1a(
+	[
+		loadModels,
+		fetchCanonicalBenchmarks,
+		buildBenchmarkIndex,
+		flattenCanonicalBenchmarkRows,
+		buildCanonicalBenchmarkRows
 	]
 		.map((fn) => fn.toString())
 		.join('\n')

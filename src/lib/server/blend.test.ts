@@ -21,13 +21,13 @@ describe('blendBenchmarks', () => {
 			expect(meta.coding.field).toBeUndefined();
 		});
 
-		it('falls back to llm-stats code (normalized) when aa.coding is missing', () => {
+		it('falls back to llm-stats code (normalized) and marks it an estimate', () => {
 			const { benchmarks, meta } = blendBenchmarks(
 				makeModelgrep(makeAa()),
 				makeLlmStats({ code: 0.72 })
 			);
 			expect(benchmarks.coding).toBe(72);
-			expect(meta.coding).toEqual({ source: 'llm-stats' });
+			expect(meta.coding).toEqual({ source: 'llm-stats', estimate: true });
 		});
 
 		it('prefers aa.coding over llm-stats', () => {

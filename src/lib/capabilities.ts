@@ -27,6 +27,21 @@ import type {
 } from '$lib/types/models';
 
 /**
+ * The subset of a models.dev entry this module needs.
+ *
+ * models.dev is OpenCode's first-party catalog, so it fills the gap when
+ * modelgrep has no entry (the modelgrep-fed `tools` / `structured` / `reasoning`
+ * flags were otherwise silently false) and when llm-stats is unavailable.
+ */
+export interface ModelsDevCapabilitySource {
+	modalities?: { input: string[]; output: string[] } | null;
+	tool_call?: boolean | null;
+	structured_output?: boolean | null;
+	reasoning?: boolean | null;
+	reasoning_options?: { type: string; values: string[] }[] | null;
+}
+
+/**
  * Display order, chosen for scanning rather than for matching the sources'
  * (inconsistent) order: the universal input first, then visual media, then
  * audio, with documents last.
@@ -85,13 +100,20 @@ const SEARCH_TERMS: Record<InputModality | CapabilityFeature, string[]> = {
 	reasoning: ['reasoning', 'reason', 'thinking']
 };
 
+/** models.dev says `pdf`; the display vocabulary calls that `file`. */
+const MODALITY_ALIASES: Record<string, string> = {
+	pdf: 'file',
+	document: 'file',
+	documents: 'file'
+};
+
 /** Filter a raw token list down to the known modalities, deduped and ordered. */
 function normalize<T extends string>(
 	raw: readonly string[] | null | undefined,
 	order: readonly T[]
 ): T[] {
 	if (!raw?.length) return [];
-	const seen = new Set(raw.map((t) => t.toLowerCase()));
+	const seen = new Set(raw.map((t) => MODALITY_ALIASES[t.toLowerCase()] ?? t.toLowerCase()));
 	return order.filter((m) => seen.has(m));
 }
 
@@ -110,12 +132,15 @@ function withFlag(list: readonly string[], flag: boolean | undefined, token: str
  */
 function resolveInputs(
 	mgModel: ModelgrepModelData | null,
-	lsModel: LlmStatsModel | null | undefined
+	lsModel: LlmStatsModel | null | undefined,
+	mdEntry: ModelsDevCapabilitySource | null | undefined
 ): InputModality[] {
 	const flags = mgModel?.capabilities;
 	const listed = mgModel?.modality?.input?.length
 		? mgModel.modality.input
-		: (lsModel?.modalities ?? []);
+		: mdEntry?.modalities?.input?.length
+			? mdEntry.modalities.input
+			: (lsModel?.modalities ?? []);
 	return normalize(
 		withFlag(withFlag(listed, flags?.vision, 'image'), flags?.audio_in, 'audio'),
 		INPUT_ORDER
@@ -123,38 +148,46 @@ function resolveInputs(
 }
 
 /** Produced output modalities, with the `image_out` flag folded in. */
-function resolveOutputs(mgModel: ModelgrepModelData | null): OutputModality[] {
-	const listed = mgModel?.modality?.output ?? [];
+function resolveOutputs(
+	mgModel: ModelgrepModelData | null,
+	mdEntry: ModelsDevCapabilitySource | null | undefined
+): OutputModality[] {
+	const listed = mgModel?.modality?.output?.length
+		? mgModel.modality.output
+		: (mdEntry?.modalities?.output ?? []);
 	return normalize(withFlag(listed, mgModel?.capabilities?.image_out, 'image'), OUTPUT_ORDER);
 }
 
 /**
- * Resolve a model's capabilities from modelgrep (primary) and llm-stats
- * (fallback), or null when neither source knows what the model takes in or
- * puts out — we report "unknown" rather than claiming it cannot do things we
- * simply have no data for.
+ * Resolve a model's capabilities from modelgrep (primary), models.dev (the
+ * first-party OpenCode fallback) and llm-stats (modality fallback), or null
+ * when no source knows what the model takes in or puts out — we report
+ * "unknown" rather than claiming it cannot do things we simply have no data
+ * for.
  *
- * modelgrep leads because it is the only source that publishes the FEATURE
- * flags — llm-stats carries just a modality list, so a Go model with no
- * modelgrep counterpart still gets its modalities but reports no tool /
- * structured / reasoning support rather than a guess.
+ * modelgrep leads because it publishes the FEATURE flags. When modelgrep has no
+ * entry, models.dev supplies both the modality list and the tool / structured /
+ * reasoning flags, so a Go model modelgrep does not track no longer reports
+ * "no tools, no structured output, no reasoning" by default.
  */
 export function buildCapabilities(
 	mgModel: ModelgrepModelData | null,
-	lsModel: LlmStatsModel | null | undefined
+	lsModel: LlmStatsModel | null | undefined,
+	mdEntry?: ModelsDevCapabilitySource | null
 ): ModelCapabilities | null {
-	const input = resolveInputs(mgModel, lsModel);
-	const output = resolveOutputs(mgModel);
+	const input = resolveInputs(mgModel, lsModel, mdEntry);
+	const output = resolveOutputs(mgModel, mdEntry);
 	if (!input.length && !output.length) return null;
 
 	const flags = mgModel?.capabilities;
+	const reasoningOptions = mdEntry?.reasoning_options?.some((o) => o.values?.length) ?? false;
 	return {
 		input,
 		output,
 		vision: input.includes('image'),
-		tools: Boolean(flags?.tools),
-		structured: Boolean(flags?.structured),
-		reasoning: Boolean(flags?.reasoning)
+		tools: Boolean(flags?.tools || mdEntry?.tool_call),
+		structured: Boolean(flags?.structured || mdEntry?.structured_output),
+		reasoning: Boolean(flags?.reasoning || mdEntry?.reasoning || reasoningOptions)
 	};
 }
 

@@ -802,6 +802,7 @@
 					onMove={reorderable ? moveModel : undefined}
 					{anchors}
 					scenario={allGo ? scenarioValue : ''}
+					canonical={data.canonical}
 				/>
 			{/if}
 		</div>

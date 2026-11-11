@@ -44,6 +44,7 @@ type Resolved = {
 	value: number | null;
 	source: BenchmarkSource;
 	field?: string;
+	estimate?: boolean;
 };
 
 /** Convert a 0-1 accuracy field to the 0-100 display scale (or null). */
@@ -101,7 +102,7 @@ type AaBlock = NonNullable<ModelgrepModelData['benchmarks']>['artificial_analysi
  */
 function resolveCoding(aa: AaBlock | undefined, lsCode: number | null): Resolved {
 	if (aa?.coding != null) return { value: aa.coding, source: 'modelgrep' };
-	if (lsCode != null) return { value: lsCode, source: 'llm-stats' };
+	if (lsCode != null) return { value: lsCode, source: 'llm-stats', estimate: true };
 
 	const lcb = asPercent(aa?.livecodebench);
 	if (lcb != null) return { value: lcb, source: 'modelgrep', field: 'livecodebench' };
@@ -151,7 +152,10 @@ function resolveMath(
 
 /** Keep only the source-tracking half of a resolved field. */
 function metaOf(r: Resolved): BenchmarkSourceMeta {
-	return r.field == null ? { source: r.source } : { source: r.source, field: r.field };
+	const meta: BenchmarkSourceMeta = { source: r.source };
+	if (r.field != null) meta.field = r.field;
+	if (r.estimate) meta.estimate = true;
+	return meta;
 }
 
 // ─── Public API ────────────────────────────────────────────────────────

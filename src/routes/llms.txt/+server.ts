@@ -3,6 +3,7 @@ import { burnBandLabel, burnLabel, isFreePricing } from '$lib/burn';
 import { NEEDS, findNeed, needAnswer, rankNeed } from '$lib/needs';
 import { DEBUG_SECTION_IDS } from '$lib/debug/sections';
 import { matchesModelSearch } from '$lib/model-search';
+import { GAMEFEEL_META } from '$lib/gamefeel';
 import { tableSearchSchema } from '$lib/table-search';
 import { llmStatsModelUrl } from '$lib/utils/llm-stats-url';
 import { validateSearchParams } from 'runed/kit';
@@ -52,7 +53,7 @@ function usageLines(origin: string): string[] {
 		'',
 		"**1. Read the answers before the data.** `Quick answers` below is this site's own ranking per leaderboard: `coding`, `design`, `smartest`, `reasoning`, `vision`, `open-source`, `long-context`, and `cheapest`. Use those lines instead of recomputing: tied leaders, fit weighting, and models that have no data for a metric are already handled.",
 		'',
-		'**2. Search by filtering what you already fetched.** The catalog is small enough to hold in context: grep or sort the table by the column the question is about. `Input $/M` for cost, `Context` for window size, `Coding` or `Agentic` for capability, `Burn` for quota drain, `Replaces` for which closed model it substitutes. On the site, `?q=` searches model name, provider, tags, and capability words. Both parameters work on this file too (`?need=cheapest`, `?q=vision`), which sorts or filters the table before you read it.',
+		'**2. Search by filtering what you already fetched.** The catalog is small enough to hold in context: grep or sort the table by the column the question is about. `Input $/M` for cost, `Context` for window size, `Coding` or `Agentic` for capability, `Gamefeel` for game-development work, `Burn` for quota drain, `Replaces` for which closed model it substitutes. On the site, `?q=` searches model name, provider, tags, and capability words. Both parameters work on this file too (`?need=cheapest`, `?q=vision`), which sorts or filters the table before you read it.',
 		'',
 		'**3. Quote the `ID`, not the name.** IDs like `deepseek-v4.1-flash` are the stable keys used by the site, its compare URLs, and this file; names are display text and change.',
 		'',
@@ -106,6 +107,8 @@ function render(models: GoModel[], origin: string, params: TableSearchParams): s
 		'- **Burn** — how fast a model consumes the Go quota (`Excellent` is quota-friendly, `Extreme` burns fastest).',
 		'- **Req/mo** — estimated requests per month at the $60 Go tier.',
 		'- **Coding / Agentic** — task-fit score, 0–100 (algorithmic, not a benchmark).',
+		"- **Coding Index** — the `?need=coding` leaderboard metric. Prefers llm-stats' DeepSWE 1.1 dataset when the model has it, then modelgrep's Artificial Analysis coding index and the labelled fallbacks.",
+		`- **Gamefeel** — ${GAMEFEEL_META.label} overall score, 0–100, for game-development tasks; the published effort level is in parentheses. \`—\` means the benchmark has no scored row for the model. It is a game-dev average (coding create, coding bugfix, gamefeel, creativity), not the general Coding index. Source: ${GAMEFEEL_META.url}`,
 		'- **Replaces** — closed-source models this Go model is benchmark-comparable to on at least two categories.',
 		'- **Source** — LLM Stats page for the model.',
 		''
@@ -141,6 +144,7 @@ function render(models: GoModel[], origin: string, params: TableSearchParams): s
 		'- [modelgrep](https://modelgrep.com): OpenRouter pricing plus Artificial Analysis and Design Arena benchmarks',
 		'- [LLM Stats](https://llm-stats.com): model benchmarks and release metadata',
 		'- [OpenCode Go docs](https://opencode.ai/v2/docs/console/go): official model list, pricing, and usage limits',
+		`- [${GAMEFEEL_META.label}](${GAMEFEEL_META.url}): game-development benchmark scores (coding create, coding bugfix, gamefeel, creativity) and price per task`,
 		'- [models.dev](https://models.dev): first-party OpenCode catalog metadata (display names, output caps, reasoning efforts, knowledge cutoff) and the Go model lifecycle history. Advisory only: it never changes which models are listed.',
 		'',
 		'## Notes',
@@ -207,6 +211,7 @@ function tableColumns(needSpec: NeedSpec | null): string[] {
 		'Burn',
 		'Req/mo',
 		'Coding',
+		'Gamefeel',
 		'Agentic',
 		'Replaces',
 		'Source'
@@ -244,6 +249,7 @@ function tableRow(row: TableRow, needSpec: NeedSpec | null): string {
 		cell(burnLabelFor(m)),
 		m.quota.unlimited ? 'Unlimited' : formatCount(m.quota.requestsPerMonth),
 		formatScore(m.scenarioScores.coding),
+		formatGamefeel(m),
 		formatScore(m.scenarioScores.agentic),
 		cell(formatReplaces(m)),
 		`[llm-stats](${llmStatsModelUrl(m)})`
@@ -284,6 +290,11 @@ function formatPrice(price: number | null): string {
 
 function formatScore(score: number | null): string {
 	return score == null ? '—' : String(Math.round(score));
+}
+
+/** Gamefeel is a decimal score with an effort label; the label is part of the value. */
+function formatGamefeel(m: GoModel): string {
+	return m.gamefeel ? `${m.gamefeel.overall.toFixed(1)} (${m.gamefeel.effort})` : '—';
 }
 
 function formatCount(count: number | null): string {

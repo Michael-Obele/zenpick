@@ -25,6 +25,13 @@
 			required: true
 		},
 		{
+			provider: 'Gamefeel Benchmark',
+			href: 'https://kodasdream.github.io/gamefeel-benchmark/',
+			license: 'Published data, credited with a link',
+			use: 'Gamefeel v1.4 game-development scores and price per task',
+			required: true
+		},
+		{
 			provider: 'opencode.ai/v2/docs/console/go',
 			href: 'https://opencode.ai/v2/docs/console/go',
 			license: 'Per OpenCode Go docs',
@@ -62,7 +69,7 @@
 		}
 	];
 
-	/** Only modelgrep and LLM Stats require attribution; the other six are advisory. */
+	/** Sources that require an attribution/credit line; the others are advisory. */
 	const attributionCount = sources.filter((source) => source.required).length;
 </script>
 

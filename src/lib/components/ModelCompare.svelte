@@ -10,6 +10,9 @@
 	import BurnBadge from './BurnBadge.svelte';
 	import CompareRow from './CompareRow.svelte';
 	import CapabilityBadges from './CapabilityBadges.svelte';
+	import EstimateBadge from './EstimateBadge.svelte';
+	import GamefeelCompareRows from './GamefeelCompareRows.svelte';
+	import PublishedBenchmarks from './PublishedBenchmarks.svelte';
 	import {
 		X,
 		ChevronLeft,
@@ -30,6 +33,7 @@
 	import { benchmarkToPercent, benchmarkSourceNote } from '$lib/compare-defaults';
 	import { recommendModel, REFERENCE_TOKENS, REFERENCE_CACHED_PCT } from '$lib/recommendation';
 	import type { RecommendationScenario } from '$lib/recommendation';
+	import type { CanonicalBenchmarkRow } from '$lib/server/models';
 	import { tieRound, formatCompact } from '$lib/utils';
 
 	/** Catalog-wide anchor roles for model columns (from compare smart defaults). */
@@ -59,9 +63,15 @@
 		 * page leaves this empty for a mixed or static-plan comparison.
 		 */
 		scenario?: RecommendationScenario | '';
+		/**
+		 * Canonical (models.dev) benchmark rows for the selected models. Listed
+		 * per model as their own published results, never as a head-to-head: the
+		 * same benchmark name can carry a different version or metric.
+		 */
+		canonical?: CanonicalBenchmarkRow[];
 	}
 
-	let { models, onRemove, onMove, anchors = {}, scenario = '' }: Props = $props();
+	let { models, onRemove, onMove, anchors = {}, scenario = '', canonical = [] }: Props = $props();
 
 	/**
 	 * Header controls ride the design system's ghost icon button (`icon-xs` is
@@ -502,6 +512,9 @@
 							class="tabular-nums {isBest ? 'font-semibold text-foreground' : 'text-foreground'}"
 							>{value == null ? '—' : value.toFixed(1)}</span
 						>
+						{#if m.benchmarks._meta?.coding?.estimate}
+							<EstimateBadge />
+						{/if}
 						{#if note}
 							<span class="text-[10px] text-muted-foreground/70" title="Derived from {note}">
 								via {note}
@@ -548,6 +561,10 @@
 					>
 				{/snippet}
 			</CompareRow>
+
+			<GamefeelCompareRows {models} />
+
+			<PublishedBenchmarks {models} {canonical} />
 
 			<!-- Pricing -->
 			<CompareRow

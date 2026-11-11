@@ -1,4 +1,10 @@
-import type { CatalogAudit, FrontierSnapshot, GoModel, ModelQuota } from '$lib/types/models';
+import type {
+	BenchmarkSourceMeta,
+	CatalogAudit,
+	FrontierSnapshot,
+	GoModel,
+	ModelQuota
+} from '$lib/types/models';
 import type { CanonicalBenchmarkRow, ModelLifecycleReport } from '$lib/server/models';
 import { benchmarkSourceNote, benchmarkToPercent } from '$lib/compare-defaults';
 import { MIN_COVERAGE } from '$lib/canonical-benchmarks';
@@ -65,9 +71,10 @@ function mdTable(headers: string[], rows: (string | number)[][]): string {
 }
 
 /** Source of a benchmark value: its fallback field label, or "primary". */
-function sourceOf(meta: { source: unknown; field?: string } | undefined, fallback = DASH): string {
+function sourceOf(meta: BenchmarkSourceMeta | undefined, fallback = DASH): string {
 	if (!meta) return fallback;
-	return benchmarkSourceNote(meta as never) ?? 'primary';
+	const label = benchmarkSourceNote(meta) ?? meta.source ?? 'primary';
+	return meta.estimate ? `${label} (est.)` : label;
 }
 
 /** A bulleted list, or `_None._` when empty. */

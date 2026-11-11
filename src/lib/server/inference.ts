@@ -16,7 +16,8 @@ import type {
 	FrontierCandidate,
 	ModelBenchmarks,
 	ModelQuota,
-	BurnDetails
+	BurnDetails,
+	GoModelEntry
 } from '$lib/types/models';
 import type { ModelsDevEntry } from '$lib/server/models-dev';
 import {
@@ -103,7 +104,8 @@ export function inferModel(
 	lsModel?: LlmStatsModel | null,
 	frontierCandidates: FrontierCandidate[] = [],
 	quota: QuotaContext = DEFAULT_QUOTA_CONTEXT,
-	mdEntry: ModelsDevEntry | null = null
+	mdEntry: ModelsDevEntry | null = null,
+	goEntry: GoModelEntry | null = null
 ): GoModel {
 	// Display name: models.dev publishes the real brand name ("GPT-5.6
 	// Luna"); goIdToName() would render "Gpt 5.6 luna". Fall back to the
@@ -139,8 +141,11 @@ export function inferModel(
 		benchmarks,
 		frontierCandidates
 	);
-	const contextWindow =
-		mgModel?.context_length ?? lsModel?.context_window ?? inferContextWindow(goId);
+	// The Go API publishes the authoritative per-model context and output cap.
+	// models.dev agrees with it but is only the fallback; llm-stats/modelgrep
+	// used to pin every model at 128K. Precedence: Go API, models.dev, then the
+	// older third-party fields.
+	const contextWindow = resolveContextWindow(goEntry, mdEntry, mgModel, lsModel, goId);
 	const scenarioScores = computeScenarioScores({
 		goId,
 		pricing,
@@ -173,7 +178,7 @@ export function inferModel(
 		tags,
 		benchmarks,
 		speed,
-		capabilities: buildCapabilities(mgModel, lsModel),
+		capabilities: buildCapabilities(mgModel, lsModel, mdEntry),
 		migrationHints,
 		scenarioScores,
 		endpoint: goEndpointType(goId),
@@ -183,11 +188,12 @@ export function inferModel(
 		// models.dev enrichment (advisory); null means "models.dev has no
 		// entry for this model".
 		displayName: mdEntry?.name ?? null,
-		maxOutputTokens: extractMaxOutputTokens(mdEntry),
+		maxOutputTokens: goEntry?.limit?.output ?? extractMaxOutputTokens(mdEntry),
 		reasoningEfforts: extractReasoningEfforts(mdEntry),
 		knowledgeCutoff: extractKnowledgeCutoff(mdEntry),
 		canonicalId: extractCanonicalId(mdEntry),
 		modelsDevStatus: extractModelsDevStatus(mdEntry),
+		gamefeel: null,
 		fetchedAt: Date.now()
 	};
 }
@@ -311,6 +317,7 @@ const PROVIDER_BY_PREFIX: Record<string, string> = {
 	kimi: 'Moonshot AI',
 	minimax: 'MiniMax',
 	mimo: 'Xiaomi',
+	muse: 'Meta',
 	grok: 'xAI',
 	gpt: 'OpenAI',
 	hy3: 'Hy3'
@@ -395,4 +402,24 @@ function inferContextWindow(_goId: string): number {
 	// No hardcoded model IDs — use a sensible default.
 	// modelgrep data (context_length) takes priority in inferModel().
 	return 128_000;
+}
+
+/**
+ * Context precedence: the Go API's per-model limit is authoritative for the Go
+ * plan, models.dev is the first-party fallback, then the older third-party
+ * fields, then the 128K default. This is what keeps Grok at 500K and Hy3 at
+ * 256K instead of flattening every model to 1M.
+ */
+function resolveContextWindow(
+	goEntry: GoModelEntry | null,
+	mdEntry: ModelsDevEntry | null,
+	mgModel: ModelgrepModelData | null,
+	lsModel: LlmStatsModel | null | undefined,
+	goId: string
+): number {
+	const goContext = goEntry?.limit?.context ?? 0;
+	if (goContext > 0) return goContext;
+	const modelsDevContext = mdEntry?.limit?.context ?? 0;
+	if (modelsDevContext > 0) return modelsDevContext;
+	return mgModel?.context_length ?? lsModel?.context_window ?? inferContextWindow(goId);
 }

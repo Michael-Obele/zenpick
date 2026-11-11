@@ -19,6 +19,7 @@
 		Crown
 	} from '@lucide/svelte';
 	import { rankNeed, scoredEntries, type NeedSpec } from '$lib/needs';
+	import { benchmarkSourceNote } from '$lib/compare-defaults';
 	import { isCompareSelected, selectedKeyForRow } from '$lib/compare-selection';
 	import { quotaFor, burnFor } from '$lib/plan';
 	import { plan } from '$lib/stores/plan.svelte';
@@ -28,6 +29,7 @@
 	import BurnBadge from './BurnBadge.svelte';
 	import BurnScoreCell from './BurnScoreCell.svelte';
 	import CapabilityBadges from './CapabilityBadges.svelte';
+	import EstimateBadge from './EstimateBadge.svelte';
 	import PlanBadges from './PlanBadges.svelte';
 	import PriceCell from './PriceCell.svelte';
 	import RowTagsCell from './RowTagsCell.svelte';
@@ -70,7 +72,16 @@
 		rows.filter((row) => matchesCatalogPlan(row, planFilter) && matchesCatalogRow(row, filter))
 	);
 
-	type SortKey = 'name' | 'coding' | 'intelligence' | 'price' | 'quota' | 'fit' | 'burn' | 'score';
+	type SortKey =
+		| 'name'
+		| 'coding'
+		| 'gamefeel'
+		| 'intelligence'
+		| 'price'
+		| 'quota'
+		| 'fit'
+		| 'burn'
+		| 'score';
 
 	// `userSort` is the user's explicit column choice (or null), stamped with
 	// the scenario and plan filter it was chosen under. When either changes, the
@@ -239,7 +250,8 @@
 	): number {
 		// These metrics only exist for Go rows; rows without one trail every
 		// scored row regardless of the direction the user picked.
-		const goOnly = key === 'quota' || key === 'burn' || key === 'score' || key === 'fit';
+		const goOnly =
+			key === 'quota' || key === 'burn' || key === 'score' || key === 'fit' || key === 'gamefeel';
 		if (goOnly && Boolean(a.go) !== Boolean(b.go)) return a.go ? -1 : 1;
 
 		// Sort and scenario are independent: let user sort by any key
@@ -248,31 +260,33 @@
 		return sortDir === 'asc' ? cmp : -cmp;
 	}
 
+	type Comparator = (a: CatalogRow, b: CatalogRow, scenario: string) => number;
+
+	/**
+	 * Sort keys as a lookup rather than a switch: adding a column is one entry,
+	 * and no single function accumulates every column's branching.
+	 */
+	const comparators: Record<SortKey, Comparator> = {
+		name: (a, b) => a.name.localeCompare(b.name),
+		coding: (a, b) => (a.coding ?? 0) - (b.coding ?? 0),
+		gamefeel: (a, b) => (a.go?.gamefeel?.overall ?? 0) - (b.go?.gamefeel?.overall ?? 0),
+		intelligence: (a, b) => (a.intelligence ?? 0) - (b.intelligence ?? 0),
+		price: (a, b) =>
+			(rowPlanEntry(b, planFilter)?.pricing.inputPricePerM ?? 0) -
+			(rowPlanEntry(a, planFilter)?.pricing.inputPricePerM ?? 0),
+		quota: (a, b) => goQuotaScore(a) - goQuotaScore(b),
+		fit: (a, b, scenario) => {
+			// Strict primary / soft secondary: fit dominates; ties break on burn (cheap first).
+			// Natural order is ascending; sortDir='desc' in the wrapper flips it so best fit is on top.
+			const fit = goFitScore(a, scenario) - goFitScore(b, scenario);
+			return fit !== 0 ? fit : goBurnScore(a) - goBurnScore(b);
+		},
+		burn: (a, b) => goBurnScore(a) - goBurnScore(b),
+		score: (a, b) => goBurnScore(a) - goBurnScore(b)
+	};
+
 	function compareByKey(a: CatalogRow, b: CatalogRow, scenario: string, key: SortKey): number {
-		switch (key) {
-			case 'name':
-				return a.name.localeCompare(b.name);
-			case 'coding':
-				return (a.coding ?? 0) - (b.coding ?? 0);
-			case 'intelligence':
-				return (a.intelligence ?? 0) - (b.intelligence ?? 0);
-			case 'price':
-				return (
-					(rowPlanEntry(b, planFilter)?.pricing.inputPricePerM ?? 0) -
-					(rowPlanEntry(a, planFilter)?.pricing.inputPricePerM ?? 0)
-				);
-			case 'quota':
-				return goQuotaScore(a) - goQuotaScore(b);
-			case 'fit': {
-				// Strict primary / soft secondary: fit dominates; ties break on burn (cheap first).
-				// Natural order is ascending; sortDir='desc' in the wrapper flips it so best fit is on top.
-				const fit = goFitScore(a, scenario) - goFitScore(b, scenario);
-				return fit !== 0 ? fit : goBurnScore(a) - goBurnScore(b);
-			}
-			case 'burn':
-			case 'score':
-				return goBurnScore(a) - goBurnScore(b);
-		}
+		return comparators[key](a, b, scenario);
 	}
 
 	// Go-only sort keys. Non-Go rows read as zero; the wrapper already puts them
@@ -387,6 +401,9 @@
 				<Table.Head
 					class="cursor-pointer whitespace-nowrap text-muted-foreground hover:text-foreground"
 					onclick={() => handleSort('coding')}
+					title={need
+						? 'Task-fit ranking metric'
+						: 'Coding benchmark. est. = third-party estimate, not a measured benchmark.'}
 				>
 					<span class="inline-flex items-center gap-1">
 						{need
@@ -396,6 +413,19 @@
 							: 'Coding'}
 						<codingSort.icon
 							class="size-3 {codingSort.active ? 'text-foreground' : 'text-muted-foreground/40'}"
+						/>
+					</span>
+				</Table.Head>
+				{@const gamefeelSort = sortIndicator('gamefeel')}
+				<Table.Head
+					class="hidden cursor-pointer whitespace-nowrap text-muted-foreground hover:text-foreground lg:table-cell"
+					onclick={() => handleSort('gamefeel')}
+					title="Gamefeel Benchmark v1.4 — game-development tasks"
+				>
+					<span class="inline-flex items-center gap-1">
+						Gamefeel
+						<gamefeelSort.icon
+							class="size-3 {gamefeelSort.active ? 'text-foreground' : 'text-muted-foreground/40'}"
 						/>
 					</span>
 				</Table.Head>
@@ -514,6 +544,21 @@
 					<Table.Cell class="text-sm tabular-nums">
 						{@render metricCell(display, row, need)}
 					</Table.Cell>
+					<Table.Cell class="hidden text-sm tabular-nums lg:table-cell">
+						{#if row.go?.gamefeel}
+							{@const gamefeel = row.go.gamefeel}
+							<span
+								class="inline-flex items-baseline gap-1"
+								title="Gamefeel Benchmark v1.4 · {gamefeel.effort} effort · coding create {gamefeel.create ??
+									'—'} · bugfix {gamefeel.bugfix ?? '—'} · fetched {gamefeel.capturedOn}"
+							>
+								<span class="text-foreground/80">{gamefeel.overall.toFixed(1)}</span>
+								<span class="text-[10px] text-muted-foreground/60">{gamefeel.effort}</span>
+							</span>
+						{:else}
+							<span class="text-muted-foreground/30">—</span>
+						{/if}
+					</Table.Cell>
 					{#if scenario}
 						<Table.Cell>
 							<ScenarioFitCell go={row.go} {scenario} />
@@ -525,7 +570,7 @@
 				</Table.Row>
 			{:else}
 				<Table.Row>
-					<Table.Cell colspan={scenario ? 12 : 11} class="py-12 text-center">
+					<Table.Cell colspan={scenario ? 13 : 12} class="py-12 text-center">
 						<div class="flex flex-col items-center gap-2 text-muted-foreground">
 							<SearchX class="size-8 opacity-40" />
 							{#if need && needEntries && scoredEntries(needEntries).length === 0}
@@ -637,7 +682,16 @@
 				     to the Coding index, which would answer a different question. -->
 		<span class="text-xs text-muted-foreground/40" title="No {activeNeed.metricLabel} data">—</span>
 	{:else if row.coding != null}
-		<span class="text-foreground/80">{row.coding.toFixed(1)}</span>
+		{@const codingNote = benchmarkSourceNote(row.benchmarks?._meta?.coding)}
+		<span
+			class="inline-flex items-center gap-1 text-foreground/80"
+			title={codingNote ? `via ${codingNote}` : undefined}
+		>
+			{row.coding.toFixed(1)}
+			{#if row.benchmarks?._meta?.coding.estimate}
+				<EstimateBadge />
+			{/if}
+		</span>
 	{:else}
 		<span class="text-muted-foreground/30">—</span>
 	{/if}

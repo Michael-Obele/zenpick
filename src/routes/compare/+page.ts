@@ -1,5 +1,5 @@
 import { browser } from '$app/environment';
-import { getCatalogRows } from '$lib/remote/models.remote';
+import { getCatalogRows, getCanonicalBenchmarkRows } from '$lib/remote/models.remote';
 import { validateSearchParams } from 'runed/kit';
 import { compare } from '$lib/stores/compare.svelte';
 import { compareSearchSchema } from '$lib/compare-search';
@@ -25,7 +25,7 @@ import type { PageLoad } from './$types';
  */
 export const load: PageLoad = async ({ url }) => {
 	const { data } = validateSearchParams(url, compareSearchSchema);
-	const rows = await getCatalogRows();
+	const [rows, canonical] = await Promise.all([getCatalogRows(), getCanonicalBenchmarkRows()]);
 	if (browser && data.models) {
 		compare.set(
 			data.models
@@ -34,5 +34,5 @@ export const load: PageLoad = async ({ url }) => {
 				.filter(Boolean)
 		);
 	}
-	return { rows };
+	return { rows, canonical };
 };

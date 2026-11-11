@@ -1,0 +1,171 @@
+/**
+ * LLM Stats benchmark rows — the robust coding benchmark, separate from the
+ * coarse `top_scores.code` category score.
+ *
+ * The `/stats/v1/models` list endpoint carries only `top_scores`, which is a
+ * rounded category estimate (DeepSeek 50, Muse 70). The leaderboard endpoint
+ * carries the individual dataset rows (DeepSWE 1.1, Terminal-Bench, SWE-bench
+ * Pro, ...). This module matches a Go model to its leaderboard entry and picks
+ * the ONE coding benchmark used by the Coding line.
+ *
+ * WHY DeepSWE 1.1 IS THE PRIMARY
+ * ------------------------------
+ * It is the most widely reported coding benchmark in the live Go universe (17
+ * of the 25 models that match a leaderboard row), and it is a real agentic
+ * coding eval rather than a rounded composite. Picking the widest-coverage
+ * benchmark keeps the Coding column comparable across more models than any
+ * other single choice.
+ *
+ * Do NOT fall through to a different coding benchmark here. A fallback would
+ * silently compare DeepSWE against Terminal-Bench or SWE-bench Pro. Models
+ * without DeepSWE 1.1 keep the existing blend fallbacks in `blend.ts`, which
+ * already label their source.
+ */
+
+export interface LlmStatsBenchmark {
+	dataset_name: string;
+	score: number;
+	is_self_reported?: boolean | null;
+	evaluated_by?: string | null;
+	source_link?: string | null;
+	analysis_method?: string | null;
+	date_recorded?: string | null;
+}
+
+/** The leaderboard row shape this module needs. */
+export interface LlmStatsBenchmarkModel {
+	model_id: string;
+	name: string;
+	benchmarks: LlmStatsBenchmark[];
+}
+
+/** The selected coding benchmark, ready to write into `ModelBenchmarks`. */
+export interface CodingBenchmark {
+	id: string;
+	label: string;
+	/** 0-100, so it lands on the same display scale as the other benchmark fields. */
+	score: number;
+}
+
+export const PRIMARY_CODING_BENCHMARK = 'deepswe-1.1';
+export const PRIMARY_CODING_BENCHMARK_LABEL = 'DeepSWE 1.1';
+
+/** Fields the matcher may read from a Go model. */
+export interface LlmStatsBenchmarkLookup {
+	id: string;
+	name: string;
+	displayName?: string | null;
+	llmStatsId?: string | null;
+	canonicalId?: string | null;
+}
+
+/**
+ * Match a Go model to its leaderboard row.
+ *
+ * Names drift between the catalog and the leaderboard (`deepseek-v4.1-flash`
+ * vs `deepseek-v4.1-flash-1017`, `muse-spark-1.2-contributor` vs
+ * `muse-spark-1.2`), so the matcher accepts a whitelisted variant suffix in
+ * EITHER direction: a 4-digit date refresh (`1017`, `0813`) or the
+ * `contributor` tier. It deliberately refuses `preview`, `next` and other
+ * words that can denote a different checkpoint.
+ */
+interface BenchmarkMatch {
+	model: LlmStatsBenchmarkModel;
+	exact: boolean;
+	specificity: number;
+}
+
+export function matchLlmStatsBenchmarkModel(
+	lookup: LlmStatsBenchmarkLookup,
+	models: LlmStatsBenchmarkModel[]
+): LlmStatsBenchmarkModel | null {
+	const candidates = new Set(
+		[
+			lookup.id,
+			lookup.name,
+			lookup.displayName ?? '',
+			lookup.llmStatsId ?? '',
+			canonicalSuffix(lookup.canonicalId)
+		]
+			.map(normalizeLlmStatsName)
+			.filter((name) => name.length >= 6)
+	);
+
+	const best = collectMatches(models, candidates).reduce<BenchmarkMatch | null>(
+		(current, next) => (isBetterMatch(next, current) ? next : current),
+		null
+	);
+	return best?.model ?? null;
+}
+
+/** Every published name that matches a candidate, with its exactness score. */
+function collectMatches(
+	models: LlmStatsBenchmarkModel[],
+	candidates: Set<string>
+): BenchmarkMatch[] {
+	const matches: BenchmarkMatch[] = [];
+	for (const model of models) {
+		for (const published of [model.model_id, model.name]) {
+			const key = normalizeLlmStatsName(published);
+			if (!key) continue;
+			for (const candidate of candidates) {
+				const score = matchScore(key, candidate);
+				if (score) matches.push({ model, ...score });
+			}
+		}
+	}
+	return matches;
+}
+
+/** Exact name wins; a whitelisted variant is accepted but ranked below exact. */
+function matchScore(
+	key: string,
+	candidate: string
+): { exact: boolean; specificity: number } | null {
+	if (key === candidate) return { exact: true, specificity: key.length };
+	if (!isVariant(key, candidate)) return null;
+	return { exact: false, specificity: Math.max(key.length, candidate.length) };
+}
+
+function isBetterMatch(next: BenchmarkMatch, best: BenchmarkMatch | null): boolean {
+	if (!best) return true;
+	if (next.exact !== best.exact) return next.exact;
+	if (next.specificity !== best.specificity) return next.specificity > best.specificity;
+	return next.model.benchmarks.length > best.model.benchmarks.length;
+}
+
+/** Pick the primary coding benchmark, or null when the row has no DeepSWE 1.1. */
+export function selectCodingBenchmark(
+	model: LlmStatsBenchmarkModel | null
+): CodingBenchmark | null {
+	const row = model?.benchmarks.find(
+		(benchmark) => benchmark.dataset_name === PRIMARY_CODING_BENCHMARK
+	);
+	if (!row || !Number.isFinite(row.score)) return null;
+
+	// The leaderboard serves coding benchmark scores as 0-1 fractions. A value
+	// above 1 is already a percentage, so it passes through.
+	const score = row.score <= 1 ? Math.round(row.score * 1000) / 10 : row.score;
+	return { id: PRIMARY_CODING_BENCHMARK, label: PRIMARY_CODING_BENCHMARK_LABEL, score };
+}
+
+export function normalizeLlmStatsName(value: string): string {
+	return value.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** `lab/model-1017` → `model-1017`, so the canonical suffix can join. */
+function canonicalSuffix(canonicalId: string | null | undefined): string {
+	if (!canonicalId) return '';
+	const slash = canonicalId.lastIndexOf('/');
+	return slash >= 0 ? canonicalId.slice(slash + 1) : canonicalId;
+}
+
+/** A date-refresh or contributor suffix on the SAME model. */
+const VARIANT_SUFFIX = /^(?:\d{4}|contributor)$/;
+
+function isVariant(a: string, b: string): boolean {
+	if (a === b) return true;
+	if (a.startsWith(b) && VARIANT_SUFFIX.test(a.slice(b.length))) return true;
+	if (b.startsWith(a) && VARIANT_SUFFIX.test(b.slice(a.length))) return true;
+	return false;
+}

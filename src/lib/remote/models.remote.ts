@@ -3,7 +3,8 @@ import {
 	loadModels,
 	loadFrontierSnapshot,
 	loadCatalogAudit,
-	loadModelLifecycle
+	loadModelLifecycle,
+	loadCanonicalBenchmarkRows
 } from '$lib/server/models';
 import { loadStackPlans } from '$lib/server/stack';
 import { loadCatalogRows } from '$lib/server/catalog';
@@ -47,3 +48,9 @@ export const getCatalogAudit = query(() => loadCatalogAudit());
  * changes which models the catalog shows; it exists for `/debug`.
  */
 export const getModelLifecycle = query(() => loadModelLifecycle());
+
+/**
+ * Canonical benchmark rows for the compare page. Separate from the lifecycle
+ * query on purpose: this one must not wait for the Atom-history sweep.
+ */
+export const getCanonicalBenchmarkRows = query(() => loadCanonicalBenchmarkRows());
