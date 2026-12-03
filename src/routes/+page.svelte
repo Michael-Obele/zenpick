@@ -15,6 +15,13 @@
 	import { scenarioLabel } from '$lib/scenarios';
 	import { compare } from '$lib/stores/compare.svelte';
 	import { homeSearchSchema } from '$lib/table-search';
+	import {
+		allRowsHidden,
+		hiddenCatalogRows,
+		parseHiddenKeys,
+		toggleHiddenKey,
+		visibleCatalogRows
+	} from '$lib/hidden-models';
 	import { useSearchParams } from 'runed/kit';
 	import { ArrowRight, Brain, Wallet, Server, X } from '@lucide/svelte';
 
@@ -32,6 +39,9 @@
 	let scenario = $state('');
 	let selectedRow = $state<CatalogRow | null>(null);
 	let drawerOpen = $state(false);
+
+	/** Hidden model ids live in the URL, so a curated view is a shareable link. */
+	let hiddenKeys = $derived(parseHiddenKeys(params.hidden));
 
 	/** Every row opens a drawer; Go rows use the full model panel, the rest share one. */
 	function openDrawer(row: CatalogRow) {
@@ -263,15 +273,17 @@
 					<div class="h-64 animate-pulse rounded-xl bg-muted"></div>
 				</div>
 			{:then rows}
+				{@const visible = visibleCatalogRows(rows, hiddenKeys)}
+				{@const hidden = hiddenCatalogRows(rows, hiddenKeys)}
 				<div class="mb-4 flex items-center justify-between">
 					<div class="flex items-center gap-3">
 						<h2 class="text-lg font-semibold text-foreground">Compare Models</h2>
 						<span
 							class="inline-flex items-center rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
 						>
-							{plural(planRows(rows, params.plan).length, 'model')}
+							{plural(planRows(visible, params.plan).length, 'model')}
 							{#if params.plan === ''}
-								across {plural(distinctPlanCount(rows), 'plan')}
+								across {plural(distinctPlanCount(visible), 'plan')}
 							{:else}
 								on {PLAN_LABEL[params.plan]}
 							{/if}
@@ -280,7 +292,7 @@
 					</div>
 				</div>
 				{#if needSpec}
-					{@const entries = rankNeed(needSpec, goModelsFromRows(rows), blendOpts)}
+					{@const entries = rankNeed(needSpec, goModelsFromRows(visible), blendOpts)}
 					{@const Icon = needSpec.icon}
 					<div
 						class="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3"
@@ -324,10 +336,13 @@
 						bind:scenario
 						bind:need={() => params.need, (v) => (params.need = v)}
 						bind:plan={() => params.plan, setPlan}
+						hiddenModels={hidden}
+						onRestoreHidden={(key) => (params.hidden = toggleHiddenKey(params.hidden, key))}
+						onRestoreAllHidden={() => (params.hidden = '')}
 					/>
 				</div>
 				<ModelTable
-					{rows}
+					rows={visible}
 					filter={params.q}
 					{scenario}
 					planFilter={params.plan}
@@ -337,6 +352,8 @@
 					onSelectModel={openDrawer}
 					selectedIds={compare.selection}
 					onToggleCompare={compare.toggle}
+					onHide={(row) => (params.hidden = toggleHiddenKey(params.hidden, row.key))}
+					allHidden={allRowsHidden(rows, hiddenKeys)}
 				/>
 			{:catch err}
 				<div

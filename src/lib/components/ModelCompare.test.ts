@@ -154,6 +154,21 @@ describe('ModelCompare', () => {
 		expect(body).toContain('Fast burn');
 	});
 
+	it('labels derived request figures as estimates', () => {
+		const text = markup()
+			.replace(/<[^>]*>/g, ' ')
+			.replace(/\s+/g, ' ');
+
+		// Week/month quota figures are 5h-based only where no published count exists.
+		expect(text).toMatch(/Req \/ week(?:\s+Tie)?\s+5h-based where no published count exists/);
+		expect(text).toMatch(/Req \/ month(?:\s+Tie)?\s+5h-based where no published count exists/);
+		expect(text).toMatch(
+			/Requests \/ month(?:\s+Tie)?\s+Go: 5h-based where no published count; plans: estimated/
+		);
+		expect(text).not.toContain('estimated from 5h');
+		expect(text).not.toContain('Go: published; plans: estimated');
+	});
+
 	it('labels remove and reorder controls with the model and its plan', () => {
 		const body = markup();
 

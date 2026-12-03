@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { render } from 'svelte/server';
 import ModelTable from './ModelTable.svelte';
 import { buildCatalogRows, type PlanFilter } from '$lib/catalog';
+import { allRowsHidden, parseHiddenKeys, visibleCatalogRows } from '$lib/hidden-models';
 import { findNeed } from '$lib/needs';
 import type { PlanId, StackModel, StackPlan } from '$lib/stack/plans';
 import { makeBenchmarks, makeGoModel, makePricing } from '$lib/test/fixtures';
@@ -143,6 +144,29 @@ describe('ModelTable plan scope', () => {
 			(match) => match[1]
 		);
 		expect(serials).toEqual(['1', '2']);
+	});
+
+	it('puts a labelled hide action on every row', () => {
+		const markup = body('copilot');
+		expect(markup).toContain('aria-label="Hide Shared Model from the table"');
+		expect(markup).toContain('aria-label="Hide Copilot Only from the table"');
+	});
+
+	it('explains the empty state when the URL hid every model', () => {
+		const originalRows = rows;
+		const hiddenKeys = parseHiddenKeys(originalRows.map((row) => row.key).join(','));
+		const visible = visibleCatalogRows(originalRows, hiddenKeys);
+		const markup = render(ModelTable, {
+			props: {
+				rows: visible,
+				filter: '',
+				scenario: '',
+				planFilter: '',
+				onSelectModel: () => {},
+				allHidden: allRowsHidden(originalRows, hiddenKeys)
+			}
+		}).body;
+		expect(markup).toContain('All models are hidden.');
 	});
 
 	it('keeps non-Go rows visible, unranked, after the ranked rows', () => {

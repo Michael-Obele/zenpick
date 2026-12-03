@@ -29,6 +29,7 @@ ZenPick answers three questions:
 - **🎯 Scenario filters**: OpenCode Go models get a 0 to 100 fit score per scenario. No empty tables, no brittle tag matching.
 - **📊 Plan-scoped Compare Models table**: One row per model, with filters for All plans, OpenCode Go, Zed Pro and Copilot Pro (`?plan=go|zed|copilot`). A specific plan shows that plan's price; All plans shows the cheapest input price and the plan badges.
 - **🔎 Search across plans**: Search matches model names and plan names, so `zed` or `copilot` finds those rows.
+- **🙈 Hide models you don't want**: Hide any row with the eye action; hidden models leave the table and its rankings on every plan. The choice lives in the shareable `?hidden=id1,id2` URL and can be restored one by one or all at once.
 - **🗂️ Detail drawer for every row**: Go rows keep the full model panel with quota and burn detail. Zed and Copilot rows open a plan drawer with that plan's prices, intelligence, coding, math and SciCode scores plus context, and links to modelgrep and llm-stats.
 - **🔥 Thermal burn badges**: Quota-friendly (cyan), moderate (amber), burns fast (red). Burn, quota windows and the price versus performance scatter graph stay OpenCode Go only, and non-Go rows show a dash for those cells.
 - **🧩 Agent stack**: Choose a main agent and cheaper sub-agents for OpenCode Go, Zed Pro or GitHub Copilot Pro. The panel shows cost per 100 requests, the saving against an all-main setup, and the monthly requests the pair covers. Nothing joins the comparison until you click **Compare this pair**.

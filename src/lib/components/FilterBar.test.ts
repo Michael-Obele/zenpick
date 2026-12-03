@@ -59,3 +59,21 @@ describe('FilterBar plan controls', () => {
 		expect(Object.values(zed).filter((value) => value === 'true')).toHaveLength(1);
 	});
 });
+
+describe('FilterBar hidden models', () => {
+	it('only shows the restore control when models are hidden', () => {
+		const plain = body('go');
+		expect(plain).not.toContain('hidden models');
+
+		const withHidden = render(FilterBar, {
+			props: {
+				filter: '',
+				scenario: '',
+				need: '',
+				plan: 'go',
+				hiddenModels: [{ key: 'kimi', name: 'Kimi K3' }]
+			}
+		}).body;
+		expect(withHidden).toContain('1 hidden models — show them again');
+	});
+});

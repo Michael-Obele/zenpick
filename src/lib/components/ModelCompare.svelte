@@ -132,7 +132,10 @@
 		return planModelEconomics(m, m.includedUsd ?? null, DEFAULT_WORKLOAD);
 	}
 
-	/** Go shows its published monthly limit; static plans estimate from the included budget. */
+	/**
+	 * Go's monthly figure is scaled from the published 5h window when no published
+	 * monthly count exists; static plans still estimate from the included budget.
+	 */
 	function monthlyRequests(m: CompareModel): number | null {
 		if (m.go) {
 			const q = quotaFor(m.go, plan.tier);
@@ -616,8 +619,9 @@
 
 			<!-- Plan economics — the same questions for every plan, not just Go's
            published request windows. Cost/100 and the allowance share come from
-           the plan's own marked-up pricing; the monthly request count uses Go's
-           published limit when it has one, otherwise the included-budget estimate. -->
+           the plan's own marked-up pricing; Go's monthly request count is scaled
+           from its published 5h window when no monthly count exists, while static
+           plans estimate the count from the included budget. -->
 			<CompareRow
 				label="Cost / 100"
 				{models}
@@ -655,7 +659,7 @@
 				{models}
 				getValue={(m) => monthlyRequests(m)}
 				tieDecimals={0}
-				hint="Go: published; plans: estimated"
+				hint="Go: 5h-based where no published count; plans: estimated"
 			>
 				{#snippet format(value, isBest)}
 					<span class="tabular-nums {isBest ? 'font-semibold text-foreground' : 'text-foreground'}"
@@ -700,6 +704,7 @@
 					{models}
 					getValue={(m) => reqValue(m, 'requestsPerWeek')}
 					tieDecimals={0}
+					hint="5h-based where no published count exists"
 				>
 					{#snippet format(value, isBest)}
 						<span
@@ -714,6 +719,7 @@
 					{models}
 					getValue={(m) => reqValue(m, 'requestsPerMonth')}
 					tieDecimals={0}
+					hint="5h-based where no published count exists"
 				>
 					{#snippet format(value, isBest)}
 						<span

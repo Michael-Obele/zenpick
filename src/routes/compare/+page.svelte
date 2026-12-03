@@ -7,6 +7,7 @@
 	import { cn } from '$lib/utils';
 	import { getStackPlans } from '$lib/remote/models.remote';
 	import ModelCompare from '$lib/components/ModelCompare.svelte';
+	import GoPlanTierToggle from '$lib/components/GoPlanTierToggle.svelte';
 	import AgentPairBuilder from '$lib/components/AgentStack/AgentPairBuilder.svelte';
 	import AskAiMenu from '$lib/components/AskAiMenu.svelte';
 	import { compare, MAX_COMPARE } from '$lib/stores/compare.svelte';
@@ -656,46 +657,52 @@
 {/snippet}
 
 {#snippet taskFocusRow()}
-	{#if entries.length > 0 && allGo}
+	{#if selectedModels.length > 0}
 		<div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-4">
-			<label for="compare-scenario" class="text-sm font-medium text-foreground"
-				>Focus on a task</label
-			>
-			<Select.Root type="single" value={scenarioValue} onValueChange={handleScenarioChange}>
-				<Select.Trigger id="compare-scenario" size="sm" class="focus-visible:ring-ring sm:w-52">
-					{SCENARIO_OPTIONS.find((o) => o.value === scenarioValue)?.label ?? 'Any task'}
-				</Select.Trigger>
-				<Select.Content class="max-h-[min(30vh,80vh)]">
-					<Select.Group>
-						{#each SCENARIO_OPTIONS as option (option.value || 'any')}
-							<Select.Item value={option.value} label={option.label}>
-								{option.label}
-							</Select.Item>
-						{/each}
-					</Select.Group>
-				</Select.Content>
-			</Select.Root>
+			<GoPlanTierToggle />
+			{#if allGo}
+				<label for="compare-scenario" class="text-sm font-medium text-foreground"
+					>Focus on a task</label
+				>
+				<Select.Root type="single" value={scenarioValue} onValueChange={handleScenarioChange}>
+					<Select.Trigger id="compare-scenario" size="sm" class="focus-visible:ring-ring sm:w-52">
+						{SCENARIO_OPTIONS.find((o) => o.value === scenarioValue)?.label ?? 'Any task'}
+					</Select.Trigger>
+					<Select.Content class="max-h-[min(30vh,80vh)]">
+						<Select.Group>
+							{#each SCENARIO_OPTIONS as option (option.value || 'any')}
+								<Select.Item value={option.value} label={option.label}>
+									{option.label}
+								</Select.Item>
+							{/each}
+						</Select.Group>
+					</Select.Content>
+				</Select.Root>
 
-			{#if scenarioValue && crown && crown.top.length >= 2}
-				{@const winner = crown.winner.model}
-				{@const runnerUp = crown.top[1].model}
-				<div class="ml-auto flex min-w-0 flex-wrap items-center gap-2">
-					<span class="inline-flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-						<Crown class="size-4 shrink-0 text-amber-800 dark:text-amber-300" aria-hidden="true" />
-						<span class="truncate">
-							<span class="font-semibold text-foreground">{winner.name}</span>
-							+ {runnerUp.name}
+				{#if scenarioValue && crown && crown.top.length >= 2}
+					{@const winner = crown.winner.model}
+					{@const runnerUp = crown.top[1].model}
+					<div class="ml-auto flex min-w-0 flex-wrap items-center gap-2">
+						<span class="inline-flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+							<Crown
+								class="size-4 shrink-0 text-amber-800 dark:text-amber-300"
+								aria-hidden="true"
+							/>
+							<span class="truncate">
+								<span class="font-semibold text-foreground">{winner.name}</span>
+								+ {runnerUp.name}
+							</span>
 						</span>
-					</span>
-					<Button
-						variant="outline"
-						size="sm"
-						onclick={applyMix}
-						title="Swap the comparison to the crowned winner and its runner-up"
-					>
-						Use this pair
-					</Button>
-				</div>
+						<Button
+							variant="outline"
+							size="sm"
+							onclick={applyMix}
+							title="Swap the comparison to the crowned winner and its runner-up"
+						>
+							Use this pair
+						</Button>
+					</div>
+				{/if}
 			{/if}
 		</div>
 	{/if}

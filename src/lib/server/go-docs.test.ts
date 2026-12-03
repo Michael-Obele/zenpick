@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vite-plus/test';
 import { parse } from 'node-html-parser';
+import type { UsageLimits } from '$lib/types/models';
 import {
 	buildCatalogAudit,
+	deriveMissingWindows,
 	matchDisplayName,
 	normalizeName,
 	parseConsoleUsageLimits,
@@ -128,6 +130,61 @@ describe('parseUsageLimitsRow', () => {
 
 	it('returns null when the 5h count is unusable', () => {
 		expect(parseUsageLimitsRow(['Model', '', '1,000', '4,000'])).toBeNull();
+	});
+});
+
+describe('deriveMissingWindows', () => {
+	it('scales the published 5h count into weekly and monthly windows', () => {
+		const limits: UsageLimits = {
+			requestsPer5h: 6500,
+			requestsPerWeek: 0,
+			requestsPerMonth: 0,
+			unlimited: false
+		};
+
+		expect(deriveMissingWindows(limits)).toEqual({
+			requestsPer5h: 6500,
+			requestsPerWeek: 16250,
+			requestsPerMonth: 32500,
+			unlimited: false
+		});
+		expect(limits.requestsPerWeek).toBe(0);
+	});
+
+	it('preserves explicit week/month counts from legacy tables', () => {
+		const legacy: UsageLimits = {
+			requestsPer5h: 3850,
+			requestsPerWeek: 9620,
+			requestsPerMonth: 19230,
+			unlimited: false
+		};
+
+		expect(deriveMissingWindows(legacy)).toEqual(legacy);
+	});
+
+	it('derives only the window that is missing', () => {
+		const partial: UsageLimits = {
+			requestsPer5h: 6500,
+			requestsPerWeek: 16250,
+			requestsPerMonth: 0,
+			unlimited: false
+		};
+
+		expect(deriveMissingWindows(partial)).toEqual({
+			...partial,
+			requestsPerMonth: 32500
+		});
+	});
+
+	it('leaves unlimited rows at zero across all windows', () => {
+		const unlimited: UsageLimits = {
+			requestsPer5h: 0,
+			requestsPerWeek: 0,
+			requestsPerMonth: 0,
+			unlimited: true
+		};
+
+		expect(deriveMissingWindows(unlimited)).toEqual(unlimited);
 	});
 });
 
@@ -411,11 +468,16 @@ describe('parseConsoleUsageLimits', () => {
 
 		expect(usageLimits.go['kimi-k3']).toEqual({
 			requestsPer5h: 6500,
-			requestsPerWeek: 0,
-			requestsPerMonth: 0,
+			requestsPerWeek: 16250,
+			requestsPerMonth: 32500,
 			unlimited: false
 		});
-		expect(usageLimits.plus['kimi-k3']?.requestsPer5h).toBe(26000);
+		expect(usageLimits.plus['kimi-k3']).toEqual({
+			requestsPer5h: 26000,
+			requestsPerWeek: 65000,
+			requestsPerMonth: 130000,
+			unlimited: false
+		});
 	});
 
 	it('uses data-model as the id and records ∞ as unlimited', () => {
@@ -424,8 +486,18 @@ describe('parseConsoleUsageLimits', () => {
 			new Map()
 		);
 
-		expect(usageLimits.go['beam-contributor']?.unlimited).toBe(true);
-		expect(usageLimits.plus['beam-contributor']?.unlimited).toBe(true);
+		expect(usageLimits.go['beam-contributor']).toEqual({
+			requestsPer5h: 0,
+			requestsPerWeek: 0,
+			requestsPerMonth: 0,
+			unlimited: true
+		});
+		expect(usageLimits.plus['beam-contributor']).toEqual({
+			requestsPer5h: 0,
+			requestsPerWeek: 0,
+			requestsPerMonth: 0,
+			unlimited: true
+		});
 		expect([...officialModelIds]).toEqual(['kimi-k3', 'beam-contributor']);
 		expect(docsRows).toBe(2);
 	});

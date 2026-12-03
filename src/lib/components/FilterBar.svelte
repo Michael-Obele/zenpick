@@ -3,22 +3,29 @@
 	import { SCENARIOS, scenarioLabel } from '$lib/scenarios';
 	import { NEEDS } from '$lib/needs';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
-	import { Switch } from '$lib/components/ui/switch';
-	import { plan as planState } from '$lib/stores/plan.svelte';
 	import { PLAN_FILTER_OPTIONS, type PlanFilter } from '$lib/catalog';
+	import GoPlanTierToggle from './GoPlanTierToggle.svelte';
+	import HiddenModelsMenu from './HiddenModelsMenu.svelte';
 
 	interface Props {
 		filter: string;
 		scenario: string;
 		need: string;
 		plan?: PlanFilter;
+		/** Hidden rows that still exist in the catalog — shown only when non-empty. */
+		hiddenModels?: { key: string; name: string }[];
+		onRestoreHidden?: (key: string) => void;
+		onRestoreAllHidden?: () => void;
 	}
 
 	let {
 		filter = $bindable(''),
 		scenario = $bindable(''),
 		need = $bindable(''),
-		plan = $bindable<PlanFilter>('')
+		plan = $bindable<PlanFilter>(''),
+		hiddenModels = [],
+		onRestoreHidden = () => {},
+		onRestoreAllHidden = () => {}
 	}: Props = $props();
 
 	// A shared link can arrive with ?q= already set — open the box filled in, or
@@ -84,33 +91,17 @@
 
 <!--
 	Every band is its own top-level snippet so fallow scores it as its own unit:
-	the plan filter, Go-only quota switch, search and both ranking rows stay inline
-	without inflating this component's template complexity.
+	the plan filter, search and both ranking rows stay inline without inflating
+	this component's template complexity.
 -->
-{#snippet quotaToggle()}
-	<!-- Quota-limit plan: defaults to the $10 Go plan; Go Plus users flip it
-	     to read their own higher allowances. It only changes Go quotas, so it
-	     is hidden while a static plan is being read. -->
-	<div class="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5">
-		<Switch
-			checked={planState.tier === 'plus'}
-			onCheckedChange={(v) => planState.set(v ? 'plus' : 'go')}
-			size="sm"
-			aria-label="Show Go Plus quota limits"
+{#snippet hiddenControl()}
+	{#if hiddenModels.length > 0}
+		<HiddenModelsMenu
+			models={hiddenModels}
+			onRestore={onRestoreHidden}
+			onRestoreAll={onRestoreAllHidden}
 		/>
-		<button
-			type="button"
-			class="text-xs font-medium transition-colors"
-			onclick={() => planState.toggle()}
-			title="Show quota limits for a different OpenCode Go plan"
-		>
-			{#if planState.tier === 'plus'}
-				<span class="text-amber-600 dark:text-amber-400">Go Plus limits</span>
-			{:else}
-				<span class="text-muted-foreground">Go limits</span>
-			{/if}
-		</button>
-	</div>
+	{/if}
 {/snippet}
 
 {#snippet searchControl()}
@@ -170,8 +161,9 @@
 				</div>
 
 				{#if isGoPlan}
-					{@render quotaToggle()}
+					<GoPlanTierToggle />
 				{/if}
+				{@render hiddenControl()}
 			</div>
 
 			{@render searchControl()}

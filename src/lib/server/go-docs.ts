@@ -216,6 +216,31 @@ export function parseUsageLimitsRow(cells: string[]): UsageLimits | null {
 	};
 }
 
+/**
+ * The Console publishes only the 5-hour estimate. The official docs state
+ * that the 5-hour allowance is 20% of the monthly allowance and the weekly
+ * allowance is 50% of the monthly allowance.
+ */
+const FIVE_HOUR_ALLOWANCE_SHARE = 0.2;
+const WEEKLY_ALLOWANCE_SHARE = 0.5;
+
+/**
+ * Derive the windows the Console omits from its published 5h figure. Explicit
+ * week/month counts (legacy docs tables carry them) and unlimited rows win.
+ * Pure: never mutates the input.
+ */
+export function deriveMissingWindows(limits: UsageLimits): UsageLimits {
+	if (limits.unlimited) return { ...limits };
+	return {
+		...limits,
+		requestsPerWeek:
+			limits.requestsPerWeek ||
+			Math.round((limits.requestsPer5h * WEEKLY_ALLOWANCE_SHARE) / FIVE_HOUR_ALLOWANCE_SHARE),
+		requestsPerMonth:
+			limits.requestsPerMonth || Math.round(limits.requestsPer5h / FIVE_HOUR_ALLOWANCE_SHARE)
+	};
+}
+
 /** Parse one pricing row into ModelPricing, or null when prices are missing. */
 export function parsePricingRow(cells: string[]): ModelPricing | null {
 	const inputPrice = parsePrice(cells[1]);
@@ -346,7 +371,9 @@ function consoleRowIdentity(
 /** One tier's value from a combined cell, never the emphasized neighbour. */
 function consoleAllowance(cell: NodeHtmlElement, plan: string): UsageLimits | null {
 	const value = cell.querySelector(`[data-plan="${plan}"]`)?.text.trim() ?? '';
-	return value ? parseUsageLimitsRow(['Model', value, '', '']) : null;
+	if (!value) return null;
+	const limits = parseUsageLimitsRow(['Model', value, '', '']);
+	return limits ? deriveMissingWindows(limits) : null;
 }
 
 /**

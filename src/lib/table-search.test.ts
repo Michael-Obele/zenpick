@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import * as v from 'valibot';
-import { homeSearchSchema } from '$lib/table-search';
+import { DEFAULT_TABLE_PARAMS, homeSearchSchema } from '$lib/table-search';
 
 /**
  * `?plan=` is the model table's plan filter: one of the plan ids, or `''` for
@@ -29,5 +29,16 @@ describe('tableSearchSchema plan key', () => {
 
 	it('keeps an explicit empty plan as all plans', () => {
 		expect(planFrom({ plan: '' })).toBe('');
+	});
+});
+
+describe('tableSearchSchema hidden key', () => {
+	it('defaults to nothing hidden', () => {
+		expect(v.parse(homeSearchSchema, {}).hidden).toBe('');
+		expect(DEFAULT_TABLE_PARAMS.hidden).toBe('');
+	});
+
+	it('keeps the comma-separated keys of a shared link', () => {
+		expect(v.parse(homeSearchSchema, { hidden: 'kimi,claude' }).hidden).toBe('kimi,claude');
 	});
 });

@@ -16,7 +16,8 @@
 		SearchX,
 		Check,
 		GitCompare,
-		Crown
+		Crown,
+		EyeOff
 	} from '@lucide/svelte';
 	import { rankNeed, scoredEntries, type NeedSpec } from '$lib/needs';
 	import { benchmarkSourceNote } from '$lib/compare-defaults';
@@ -50,6 +51,10 @@
 		need?: NeedSpec | null;
 		/** Called when the user clicks a column header while a need is active. */
 		onExitNeed?: () => void;
+		/** Hide a catalog row from the table (and every plan view). */
+		onHide?: (row: CatalogRow) => void;
+		/** True when every catalog row is hidden by the URL. */
+		allHidden?: boolean;
 	}
 
 	let {
@@ -62,7 +67,9 @@
 		selectedIds = [],
 		onToggleCompare,
 		need = null,
-		onExitNeed = () => {}
+		onExitNeed = () => {},
+		onHide = () => {},
+		allHidden = false
 	}: Props = $props();
 
 	// One row per model across plans; the plan filter narrows to the plans that
@@ -352,6 +359,9 @@
 				<Table.Head class="w-10 text-center">
 					<GitCompare class="mx-auto size-4 text-muted-foreground" />
 				</Table.Head>
+				<Table.Head class="w-10 text-center" aria-label="Hide model">
+					<EyeOff class="mx-auto size-4 text-muted-foreground" />
+				</Table.Head>
 				<Table.Head class="w-10 whitespace-nowrap text-muted-foreground">
 					{need ? 'Rank' : 'SN'}
 				</Table.Head>
@@ -497,6 +507,24 @@
 							></span>
 						{/if}
 					</Table.Cell>
+					<Table.Cell
+						class="w-10 text-center"
+						onclick={(e) => e.stopPropagation()}
+						onkeydown={(e) => e.stopPropagation()}
+					>
+						<button
+							type="button"
+							aria-label={`Hide ${row.name} from the table`}
+							title={`Hide ${row.name} from the table`}
+							onclick={(e) => {
+								e.stopPropagation();
+								onHide(row);
+							}}
+							class="mx-auto flex size-5 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+						>
+							<EyeOff class="size-3.5" />
+						</button>
+					</Table.Cell>
 					<Table.Cell class="w-10">
 						{@render rankBadge(display.rank, need, row.name)}
 					</Table.Cell>
@@ -570,10 +598,13 @@
 				</Table.Row>
 			{:else}
 				<Table.Row>
-					<Table.Cell colspan={scenario ? 13 : 12} class="py-12 text-center">
+					<Table.Cell colspan={scenario ? 14 : 13} class="py-12 text-center">
 						<div class="flex flex-col items-center gap-2 text-muted-foreground">
 							<SearchX class="size-8 opacity-40" />
-							{#if need && needEntries && scoredEntries(needEntries).length === 0}
+							{#if allHidden}
+								<p>All models are hidden.</p>
+								<p class="text-xs">Use the Hidden control above to bring them back.</p>
+							{:else if need && needEntries && scoredEntries(needEntries).length === 0}
 								<p>
 									No opencode model has {need.metricLabel.toLowerCase()} data yet.
 								</p>
