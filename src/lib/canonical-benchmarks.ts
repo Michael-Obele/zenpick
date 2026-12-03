@@ -3,7 +3,7 @@
  *
  * WHY THIS MODULE IS NOT UNDER `server/`
  * --------------------------------------
- * It has no imports and touches no network or filesystem, so both server code
+ * It has no I/O imports and touches no network or filesystem, so both server code
  * and the client-side debug UI import it with plain value imports
  * (`MIN_COVERAGE`, `benchmarkKey`). SvelteKit's guard rightly refuses to let a
  * client file pull anything under `$lib/server/`, so the pure shapes live here
@@ -36,6 +36,10 @@
  *  - 176 distinct (name|metric) pairs;
  *  - 19 of 304 scores outside 0-100.
  *
+ * Live compare rows also index Zed/Copilot models, so their coverage counts
+ * can exceed this Go-only universe. The figures below still describe the Go
+ * measurement and must be read against that universe.
+ *
  * Coverage is MONOTONE in the input set, so a narrower universe yields smaller
  * numbers: joining ONLY the `opencode-go` block (no Zen fallback) gives 160
  * pairs / 18 pairs at MIN_COVERAGE. Neither number contradicts the other —
@@ -44,6 +48,8 @@
  * depends on either figure at runtime, so read `index.comparable` instead of
  * hardcoding a count.
  */
+
+import { modelIdentityKey } from '$lib/model-identity';
 
 export interface CanonicalBenchmark {
 	/** Benchmark name, e.g. "Terminal-Bench". */
@@ -84,6 +90,15 @@ export const MIN_COVERAGE = 3;
 /** The stable key for a name|metric pair. */
 export function benchmarkKey(name: string, metric: string | null): string {
 	return `${name}|${metric ?? '-'}`;
+}
+
+/**
+ * Join key for model ids across sources. modelgrep writes `claude-sonnet-5.5`;
+ * models.dev writes `claude-sonnet-5-5`. Exactly one canonical id normalizes to
+ * each key in the live bundle, so this recovery cannot attach a sibling's data.
+ */
+export function canonicalJoinKey(id: string): string {
+	return modelIdentityKey(id);
 }
 
 /** True when a score is on a percentage scale. */
@@ -131,15 +146,23 @@ export function buildBenchmarkIndex(
 function indexModels(
 	canonical: Map<string, CanonicalModel>,
 	goModels: { id: string; canonicalId: string | null }[]
-): { byModel: Map<string, CanonicalBenchmark[]>; perModelKeys: Map<string, Set<string>> } {
+): {
+	byModel: Map<string, CanonicalBenchmark[]>;
+	perModelKeys: Map<string, Set<string>>;
+} {
 	const byModel = new Map<string, CanonicalBenchmark[]>();
 	const perModelKeys = new Map<string, Set<string>>();
+	const byJoinKey = new Map<string, CanonicalModel>();
+	for (const [key, entry] of canonical) byJoinKey.set(canonicalJoinKey(key), entry);
 
 	for (const model of goModels) {
 		if (!model.canonicalId) continue;
 		// The first occurrence wins, so a repeated id never double-counts.
 		if (byModel.has(model.id)) continue;
-		const entry = canonical.get(model.canonicalId);
+		// Exact wins; normalized recovery handles dotted modelgrep ids that
+		// models.dev publishes with hyphens (Claude Sonnet 5.5 and friends).
+		const entry =
+			canonical.get(model.canonicalId) ?? byJoinKey.get(canonicalJoinKey(model.canonicalId));
 		if (!entry?.benchmarks?.length) continue;
 
 		byModel.set(

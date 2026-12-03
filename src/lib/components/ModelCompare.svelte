@@ -13,6 +13,7 @@
 	import EstimateBadge from './EstimateBadge.svelte';
 	import GamefeelCompareRows from './GamefeelCompareRows.svelte';
 	import PublishedBenchmarks from './PublishedBenchmarks.svelte';
+	import SharedScoreRows from './SharedScoreRows.svelte';
 	import {
 		X,
 		ChevronLeft,
@@ -564,6 +565,8 @@
 					>
 				{/snippet}
 			</CompareRow>
+
+			<SharedScoreRows {models} />
 
 			<GamefeelCompareRows {models} />
 

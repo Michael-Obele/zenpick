@@ -287,6 +287,14 @@ export interface ModelBenchmarks {
 	/** Design Arena Elo — human-preference votes for UI generation (modelgrep) */
 	designElo: number | null;
 	codeArena: number | null;
+	/** Epoch AI science composite (0-100), published by modelgrep. */
+	scienceScore?: number | null;
+	/** Agentic composite (0-100), published by modelgrep. */
+	agentScore?: number | null;
+	/** LMArena instruction-following Elo, published by modelgrep. */
+	instructionElo?: number | null;
+	/** LMArena text Elo, published by modelgrep. */
+	lmarenaElo?: number | null;
 	/** All raw scores keyed by benchmark name */
 	allScores: Record<string, number>;
 	/** Per-field source tracking for multi-source blending */
@@ -446,6 +454,12 @@ export interface ModelgrepModelData {
 			win_rate: number;
 			elo_pct: number;
 		} | null;
+		/** Newer modelgrep composite blocks. Optional: older fixtures omit them. */
+		math?: { score: number | null; source?: string | null } | null;
+		science?: { score: number | null; source?: string | null } | null;
+		agents?: { score: number | null; source?: string | null } | null;
+		instruction_following?: { score: number | null } | null;
+		lmarena?: { text: number | null; vision: number | null } | null;
 	};
 	url: string;
 }

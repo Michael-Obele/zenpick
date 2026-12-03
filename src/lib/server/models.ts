@@ -167,7 +167,7 @@ export interface ModelLifecycleRow extends GoLifecycle {
  * 0-100 scale `comparable` implies, so the consumer must render `metric`.
  */
 export interface CanonicalBenchmarkRow {
-	/** Go model id. */
+	/** Go id for Go rows; modelgrep/canonical id for static-plan rows. */
 	id: string;
 	/** models.dev's canonical model id — the join key this row was resolved by. */
 	canonicalId: string;
@@ -283,11 +283,28 @@ async function buildCanonicalBenchmarkRows(): Promise<CachedBuild<CanonicalBench
 		})
 	]);
 
-	const index = buildBenchmarkIndex(
-		canonical,
-		models.map((model) => ({ id: model.id, canonicalId: model.canonicalId }))
-	);
-	const data = flattenCanonicalBenchmarkRows(index, models);
+	// Compare columns also render Zed/Copilot models. Their modelgrep ids are the
+	// models.dev canonical keys, so index them too: without this, a static-only
+	// model has no canonical rows even when models.dev publishes a full list.
+	// The same model can be offered by both static plans. Index it once: a
+	// duplicate id would emit the same benchmark rows twice and blow up the
+	// list's keyed each block in the compare grid.
+	const staticEntries = [
+		...new Map(
+			[...ZED_PLAN.models, ...COPILOT_PLAN.models]
+				.filter((model) => Boolean(model.modelgrepId))
+				.map((model) => [model.modelgrepId!, model.modelgrepId!] as const)
+		)
+	].map(([id, canonicalId]) => ({ id, canonicalId }));
+	const catalogEntries = [
+		...models.map((model) => ({
+			id: model.id,
+			canonicalId: model.canonicalId
+		})),
+		...staticEntries
+	];
+	const index = buildBenchmarkIndex(canonical, catalogEntries);
+	const data = flattenCanonicalBenchmarkRows(index, catalogEntries);
 	// An empty catalog or canonical layer must not be pinned for hours: retry
 	// soon so the next compare view can recover.
 	const degraded = models.length === 0 || canonical.size === 0;
@@ -297,10 +314,13 @@ async function buildCanonicalBenchmarkRows(): Promise<CachedBuild<CanonicalBench
 /** Flatten the canonical index into one row per model × benchmark. */
 function flattenCanonicalBenchmarkRows(
 	index: CanonicalBenchmarkIndex,
-	models: GoModel[]
+	models: { id: string; canonicalId: string | null }[]
 ): CanonicalBenchmarkRow[] {
 	const rows: CanonicalBenchmarkRow[] = [];
+	const seen = new Set<string>();
 	for (const model of models) {
+		if (seen.has(model.id)) continue;
+		seen.add(model.id);
 		const benchmarks = index.byModel.get(model.id);
 		if (!benchmarks?.length || !model.canonicalId) continue;
 		for (const benchmark of benchmarks) {

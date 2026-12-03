@@ -33,9 +33,68 @@ const canonical: CanonicalBenchmarkRow[] = [
 	}
 ];
 
+describe('PublishedBenchmarks canonical join', () => {
+	it('also lists benchmarks for a static-plan model with no Go row', () => {
+		const staticModels = [
+			{
+				key: 'zed:c',
+				name: 'Static Model',
+				go: null,
+				modelgrepId: 'openai/gpt-5.5'
+			}
+		] as unknown as CompareModel[];
+		const staticCanonical: CanonicalBenchmarkRow[] = [
+			{
+				id: 'another-go-model',
+				canonicalId: 'openai/gpt-5.5',
+				name: "Agents' Last Exam",
+				metric: 'pass@1',
+				score: 50.3,
+				isPercentage: true,
+				comparable: true,
+				coverage: 3
+			}
+		];
+		const body = render(PublishedBenchmarks, {
+			props: { models: staticModels, canonical: staticCanonical }
+		}).body;
+
+		expect(body).toContain('Static Model · 1 result');
+		expect(body).toContain("Agents' Last Exam");
+	});
+});
+
+describe('PublishedBenchmarks spelling tolerance', () => {
+	it('joins a static model id to canonical rows with another spelling', () => {
+		const models = [
+			{ key: 'zed:g', name: 'Grok', go: null, modelgrepId: 'x-ai/grok-4.7' }
+		] as unknown as CompareModel[];
+		const canonical: CanonicalBenchmarkRow[] = [
+			{
+				id: 'xai/grok-4.7',
+				canonicalId: 'xai/grok-4.7',
+				name: 'Terminal-Bench',
+				metric: 'success rate',
+				score: 58.4,
+				isPercentage: true,
+				comparable: true,
+				coverage: 3
+			}
+		];
+		const body = render(PublishedBenchmarks, {
+			props: { models, canonical }
+		}).body;
+
+		expect(body).toContain('Grok · 1 result');
+		expect(body).toContain('Terminal-Bench');
+	});
+});
+
 describe('PublishedBenchmarks shared hover state', () => {
 	it('renders every column’s list and explains the cross-column highlight', () => {
-		const body = render(PublishedBenchmarks, { props: { models, canonical } }).body;
+		const body = render(PublishedBenchmarks, {
+			props: { models, canonical }
+		}).body;
 		expect(body).toContain('Model A · 1 result');
 		expect(body).toContain('Model B · 1 result');
 		expect(body).toContain('Hover or focus a result to line up that benchmark across the columns');

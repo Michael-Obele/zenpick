@@ -9,6 +9,7 @@ import type {
 	PlanTier
 } from '$lib/types/models';
 import { cacheGet, cacheSet, GO_DOCS_PRICING_TTL } from '$lib/cache';
+import { modelIdentityKey } from '$lib/model-identity';
 import { goIdToName } from './opencode-go';
 
 // Pricing lives in the v2 docs; the request-window limits now live on the
@@ -30,10 +31,7 @@ const CACHE_KEY = 'go-docs-data';
  * match any Go ID and the model is silently dropped from the catalog.
  */
 export function normalizeName(name: string): string {
-	return name
-		.toLowerCase()
-		.replace(/[\s.-]+/g, '')
-		.replace(/^v(\d)/, '$1');
+	return modelIdentityKey(name).replace(/^v(\d)/, '$1');
 }
 
 /**

@@ -7,6 +7,7 @@
  */
 
 import type { LlmStatsModel } from '$lib/types/models';
+import { modelIdentityKey } from '$lib/model-identity';
 import type { LlmStatsBenchmarkModel } from '$lib/llm-stats-benchmarks';
 import { goIdToName } from './opencode-go';
 
@@ -179,7 +180,7 @@ export function normalizeTopScore(v: number | null | undefined): number | null {
  * Normalize a model ID for comparison: lowercase, strip dots and dashes.
  */
 function normalize(id: string): string {
-	return id.toLowerCase().replace(/[.-]/g, '');
+	return modelIdentityKey(id);
 }
 
 /**

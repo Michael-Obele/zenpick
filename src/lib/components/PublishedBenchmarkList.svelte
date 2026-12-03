@@ -69,7 +69,7 @@
 			onpointermove={(event) => onHover(hoveredKey(event))}
 			onpointerleave={() => onHover(null)}
 		>
-			{#each rows as row (`${row.name}|${row.metric ?? ''}|${row.score}`)}
+			{#each rows as row, index (`${row.name}|${row.metric ?? ''}|${row.score}|${index}`)}
 				{@render resultRow(row)}
 			{/each}
 		</ul>

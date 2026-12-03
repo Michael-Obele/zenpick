@@ -16,6 +16,8 @@
  * 1017 row win over the older `V4.1-Flash` row without hardcoding either id.
  */
 
+import { modelIdentityKey } from '$lib/model-identity';
+
 export interface GamefeelRow {
 	/** Published model name, e.g. "Deepseek V4.1-Flash-1017". */
 	model: string;
@@ -130,7 +132,10 @@ export function buildGamefeelIndex(
 		if (bucket) bucket.push(row);
 		else byName.set(key, [row]);
 	}
-	return { byName, capturedOn: new Date(capturedAt).toISOString().slice(0, 10) };
+	return {
+		byName,
+		capturedOn: new Date(capturedAt).toISOString().slice(0, 10)
+	};
 }
 
 /**
@@ -189,7 +194,7 @@ function bestCandidate(candidates: Map<GamefeelRow, number>): GamefeelRow | null
 
 /** Lowercase, and drop everything that is not a letter or digit. */
 export function normalizeGamefeelName(value: string): string {
-	return value.toLowerCase().replace(/[^a-z0-9]/g, '');
+	return modelIdentityKey(value);
 }
 
 /**

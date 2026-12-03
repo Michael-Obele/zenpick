@@ -22,6 +22,8 @@
  * already label their source.
  */
 
+import { modelIdentityKey } from '$lib/model-identity';
+
 export interface LlmStatsBenchmark {
 	dataset_name: string;
 	score: number;
@@ -146,11 +148,15 @@ export function selectCodingBenchmark(
 	// The leaderboard serves coding benchmark scores as 0-1 fractions. A value
 	// above 1 is already a percentage, so it passes through.
 	const score = row.score <= 1 ? Math.round(row.score * 1000) / 10 : row.score;
-	return { id: PRIMARY_CODING_BENCHMARK, label: PRIMARY_CODING_BENCHMARK_LABEL, score };
+	return {
+		id: PRIMARY_CODING_BENCHMARK,
+		label: PRIMARY_CODING_BENCHMARK_LABEL,
+		score
+	};
 }
 
 export function normalizeLlmStatsName(value: string): string {
-	return value.toLowerCase().replace(/[^a-z0-9]/g, '');
+	return modelIdentityKey(value);
 }
 
 /** `lab/model-1017` → `model-1017`, so the canonical suffix can join. */

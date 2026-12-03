@@ -197,6 +197,55 @@ describe('blendBenchmarks', () => {
 		});
 	});
 
+	describe('published composite blocks', () => {
+		const blocks = {
+			math: { score: 85.5, source: 'composite' },
+			science: { score: 95.6, source: 'epoch_ai' },
+			agents: { score: 92.4, source: 'composite' },
+			instruction_following: { score: 1483 },
+			lmarena: { text: 1469, vision: 1285 }
+		};
+
+		it('fills a closed model whose AA block has no math or science', () => {
+			const { benchmarks, meta } = blendBenchmarks(makeModelgrep(makeAa(), 1424, blocks), null);
+			expect(benchmarks.math).toBe(85.5);
+			expect(meta.math).toEqual({
+				source: 'modelgrep',
+				field: 'math composite'
+			});
+			expect(benchmarks.scienceScore).toBe(95.6);
+			expect(benchmarks.agentScore).toBe(92.4);
+			expect(benchmarks.instructionElo).toBe(1483);
+			expect(benchmarks.lmarenaElo).toBe(1469);
+			expect(benchmarks.designElo).toBe(1424);
+		});
+
+		it('falls back to the older math chain when no composite is published', () => {
+			const { benchmarks, meta } = blendBenchmarks(
+				makeModelgrep(makeAa({ gpqa: 0.62 }), null, { math: null }),
+				null
+			);
+			expect(benchmarks.math).toBe(62);
+			expect(meta.math).toEqual({ source: 'modelgrep', field: 'gpqa' });
+		});
+
+		it('rejects broken upstream scales instead of publishing fake scores', () => {
+			const { benchmarks } = blendBenchmarks(
+				makeModelgrep(null, null, {
+					math: { score: 868.1 },
+					science: { score: -1 },
+					agents: { score: 812.4 },
+					instruction_following: { score: -10 }
+				}),
+				null
+			);
+			expect(benchmarks.math).toBeNull();
+			expect(benchmarks.scienceScore).toBeNull();
+			expect(benchmarks.agentScore).toBeNull();
+			expect(benchmarks.instructionElo).toBeNull();
+		});
+	});
+
 	describe('degenerate inputs', () => {
 		it('handles both sources absent without throwing', () => {
 			const { benchmarks, meta } = blendBenchmarks(null, null);

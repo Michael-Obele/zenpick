@@ -52,6 +52,16 @@ function asPercent(v: number | null | undefined): number | null {
 	return v == null ? null : Math.round(v * 100);
 }
 
+/** A published 0-100 composite, rejected when the upstream scale is broken. */
+function publishedScore(v: number | null | undefined): number | null {
+	return v != null && Number.isFinite(v) && v >= 0 && v <= 100 ? v : null;
+}
+
+/** A published Elo rating (any positive finite number). */
+function publishedElo(v: number | null | undefined): number | null {
+	return v != null && Number.isFinite(v) && v > 0 ? Math.round(v) : null;
+}
+
 // ─── Math Blending ─────────────────────────────────────────────────────
 
 /**
@@ -168,6 +178,7 @@ export function blendBenchmarks(
 	lsModel: LlmStatsBenchmarkSource | null
 ): { benchmarks: ModelBenchmarks; meta: BenchmarkMeta } {
 	const aa = mgModel?.benchmarks?.artificial_analysis;
+	const blocks = mgModel?.benchmarks;
 	const lsScores = lsModel?.top_scores;
 
 	// Coding: modelgrep primary, then llm-stats, then modelgrep AA fallbacks.
@@ -183,15 +194,29 @@ export function blendBenchmarks(
 				? { source: 'llm-stats' }
 				: { source: null };
 
-	// Math: blended consensus, then modelgrep AA math / AIME / HLE fallbacks.
-	const math = resolveMath(aa, aa?.gpqa ?? null, lsOutlierSafe(lsScores?.math));
+	// Math: modelgrep's own composite is published for many closed-plan models
+	// whose AA block has no gpqa/math at all. Use it first, then fall back to the
+	// older consensus chain so nothing regresses on sparse upstream rows.
+	const publishedMath = publishedScore(blocks?.math?.score);
+	const math: Resolved =
+		publishedMath != null
+			? { value: publishedMath, source: 'modelgrep', field: 'math composite' }
+			: resolveMath(aa, aa?.gpqa ?? null, lsOutlierSafe(lsScores?.math));
 
 	// SciCode (sweBenchVerified): modelgrep only
 	const scicode = aa?.scicode ?? null;
 	const sweMeta: BenchmarkSourceMeta = scicode != null ? { source: 'modelgrep' } : { source: null };
 
 	// Design Arena Elo: modelgrep only — human-preference votes for UI generation
-	const designElo = mgModel?.benchmarks?.design_arena?.elo ?? null;
+	const designElo = publishedElo(blocks?.design_arena?.elo);
+
+	// These composites come straight from modelgrep's newer benchmark blocks.
+	// They have no blended fallback, so they carry no `_meta` entry: they are not
+	// estimates and their source is always the modelgrep row itself.
+	const scienceScore = publishedScore(blocks?.science?.score);
+	const agentScore = publishedScore(blocks?.agents?.score);
+	const instructionElo = publishedElo(blocks?.instruction_following?.score);
+	const lmarenaElo = publishedElo(blocks?.lmarena?.text);
 
 	const benchmarks: ModelBenchmarks = {
 		coding: coding.value,
@@ -200,6 +225,10 @@ export function blendBenchmarks(
 		sweBenchVerified: scicode,
 		designElo,
 		codeArena: null,
+		scienceScore,
+		agentScore,
+		instructionElo,
+		lmarenaElo,
 		allScores: {}
 	};
 

@@ -1,6 +1,7 @@
 /** modelgrep.com API client — fetches model benchmarks, pricing, and speed data. */
 
 import type { ModelgrepModelData } from '$lib/types/models';
+import { modelIdentityKey } from '$lib/model-identity';
 import { goIdToName } from './opencode-go';
 
 const MODELGREP_BASE = 'https://modelgrep.com/api/v1';
@@ -67,7 +68,7 @@ export async function fetchModelgrepModels(): Promise<ModelgrepResult> {
 // ─── Fuzzy matching (fallback — no hardcoded model list) ────────────────
 
 function normalize(s: string): string {
-	return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+	return modelIdentityKey(s);
 }
 
 function similarity(a: string, b: string): number {

@@ -54,7 +54,14 @@ export function makeBenchmarks(partial: Partial<ModelBenchmarks> = {}): ModelBen
 }
 
 export function makeScenarioScores(partial: Partial<ScenarioScores> = {}): ScenarioScores {
-	return { brainstorming: 50, coding: 50, agentic: 50, budget: 50, frontend: 50, ...partial };
+	return {
+		brainstorming: 50,
+		coding: 50,
+		agentic: 50,
+		budget: 50,
+		frontend: 50,
+		...partial
+	};
 }
 
 export function makeGoModel(partial: Partial<GoModel> = {}): GoModel {
@@ -122,7 +129,8 @@ export function makeAa(partial: Partial<AaBlock> = {}): AaBlock {
 /** A modelgrep model payload; pass `null` aaBlock for a model with no AA data. */
 export function makeModelgrep(
 	aaBlock: AaBlock | null = null,
-	designElo: number | null = null
+	designElo: number | null = null,
+	extra: Partial<NonNullable<ModelgrepModelData['benchmarks']>> = {}
 ): ModelgrepModelData {
 	return {
 		id: 'lab/model',
@@ -133,10 +141,16 @@ export function makeModelgrep(
 		max_output: null,
 		pricing: null,
 		performance: { throughput_tps: null, latency_ms: null, uptime: null },
-		capabilities: { tools: false, reasoning: false, structured: false, vision: false },
+		capabilities: {
+			tools: false,
+			reasoning: false,
+			structured: false,
+			vision: false
+		},
 		benchmarks: {
 			artificial_analysis: aaBlock,
-			design_arena: designElo == null ? null : { elo: designElo, win_rate: 0.5, elo_pct: 50 }
+			design_arena: designElo == null ? null : { elo: designElo, win_rate: 0.5, elo_pct: 50 },
+			...extra
 		},
 		url: ''
 	};

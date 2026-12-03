@@ -69,6 +69,39 @@ describe('buildBenchmarkIndex', () => {
 		]);
 	});
 
+	it('joins a dotted model id to a hyphenated canonical entry', () => {
+		const canonical = layer({
+			'anthropic/claude-sonnet-5-5': {
+				id: 'anthropic/claude-sonnet-5-5',
+				benchmarks: [{ name: "Agents' Last Exam", score: 64.5 }]
+			}
+		});
+
+		const index = buildBenchmarkIndex(canonical, [
+			{
+				id: 'anthropic/claude-sonnet-5.5',
+				canonicalId: 'anthropic/claude-sonnet-5.5'
+			}
+		]);
+
+		expect(index.byModel.get('anthropic/claude-sonnet-5.5')?.[0].score).toBe(64.5);
+	});
+
+	it('joins a maker-prefixed id to its unhyphenated canonical entry', () => {
+		const canonical = layer({
+			'xai/grok-4.7': {
+				id: 'xai/grok-4.7',
+				benchmarks: [{ name: 'Terminal-Bench', score: 58.4 }]
+			}
+		});
+
+		const index = buildBenchmarkIndex(canonical, [
+			{ id: 'x-ai/grok-4.7', canonicalId: 'x-ai/grok-4.7' }
+		]);
+
+		expect(index.byModel.get('x-ai/grok-4.7')?.[0].score).toBe(58.4);
+	});
+
 	it('normalizes a missing metric to null', () => {
 		const canonical = layer({
 			'a/one': { id: 'a/one', benchmarks: [{ name: 'MMLU', score: 87 }] }
@@ -172,7 +205,10 @@ describe('buildBenchmarkIndex', () => {
 
 	it('leaves a pair reported by fewer than MIN_COVERAGE models out of comparable', () => {
 		const canonical = layer({
-			'a/one': { id: 'a/one', benchmarks: [{ name: 'DeepSWE', score: 41, metric: 'pass@1' }] }
+			'a/one': {
+				id: 'a/one',
+				benchmarks: [{ name: 'DeepSWE', score: 41, metric: 'pass@1' }]
+			}
 		});
 
 		const index = buildBenchmarkIndex(canonical, [{ id: 'm1', canonicalId: 'a/one' }]);

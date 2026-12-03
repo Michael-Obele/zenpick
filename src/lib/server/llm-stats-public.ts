@@ -26,6 +26,7 @@
  */
 
 import { cacheGet, cacheSet, MODELS_TTL } from '$lib/cache';
+import { modelIdentityKey } from '$lib/model-identity';
 
 /** The leaderboard categories the blend reads. */
 export type LlmStatsCategory = 'code' | 'reasoning' | 'math';
@@ -56,7 +57,7 @@ export function emptyLlmStatsBenchmarkIndex(): LlmStatsBenchmarkIndex {
 
 /** Fold an id or name to its matching key (`gpt-5.5` === `gpt-5-5`). */
 export function llmStatsKey(value: string): string {
-	return value.toLowerCase().replace(/[^a-z0-9]/g, '');
+	return modelIdentityKey(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
