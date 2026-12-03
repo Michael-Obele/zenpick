@@ -4,6 +4,7 @@ import {
 	buildCatalogAudit,
 	matchDisplayName,
 	normalizeName,
+	parseConsoleUsageLimits,
 	parseCount,
 	parseGoDocsTables,
 	parsePrice,
@@ -104,6 +105,10 @@ describe('parseUsageLimitsRow', () => {
 
 	it('detects "Unlimited" in any single window cell', () => {
 		expect(parseUsageLimitsRow(['Model', '100', 'Unlimited', '4,000'])?.unlimited).toBe(true);
+	});
+
+	it('treats the Console’s ∞ as unlimited', () => {
+		expect(parseUsageLimitsRow(['Model', '∞', '∞', ''])?.unlimited).toBe(true);
 	});
 
 	it('parses numeric windows, defaulting missing ones to 0', () => {
@@ -339,6 +344,96 @@ describe('parseGoDocsTables', () => {
 			requestsPerMonth: 19230,
 			unlimited: false
 		});
-		expect([...officialModelIds]).toEqual(['claude-haiku-5-5']);
+		// Every published row is official, not just the usage rows.
+		expect([...officialModelIds]).toEqual(['claude-haiku-5-5', 'glm-5.3-flash']);
+	});
+
+	it('counts decision models with a Model ID column as official and reads their prices', () => {
+		const withId = `
+      <table>
+        <thead><tr><th>Model</th><th>Model ID</th><th>Input</th><th>Output</th><th>Cached Read</th><th>Cached Write</th></tr></thead>
+        <tbody><tr><td>Jev 1.14</td><td>jev-1.14</td><td>$0.042</td><td>Free</td><td>-</td><td>-</td></tr></tbody>
+      </table>`;
+		const map = new Map([[normalizeName('jev-1.14'), 'jev-1.14']]);
+		const { pricing, officialModelIds } = parseGoDocsTables(parse(withId), map);
+
+		expect(officialModelIds.has('jev-1.14')).toBe(true);
+		expect(pricing['jev-1.14']).toEqual({
+			inputPricePerM: 0.042,
+			outputPricePerM: 0,
+			cachedReadPerM: null,
+			source: 'go-docs'
+		});
+	});
+
+	it('keeps embedding models from the 3-cell pricing tables', () => {
+		const withEmbedding = `
+			<table>
+				<thead><tr><th>Model</th><th>Model ID</th><th>Input</th></tr></thead>
+				<tbody><tr><td>Gemini Embedding 2</td><td>gemini-embedding-2</td><td>$0.20</td></tr></tbody>
+			</table>`;
+		const map = new Map([[normalizeName('gemini-embedding-2'), 'gemini-embedding-2']]);
+
+		expect(
+			parseGoDocsTables(parse(withEmbedding), map).officialModelIds.has('gemini-embedding-2')
+		).toBe(true);
+	});
+});
+
+describe('parseConsoleUsageLimits', () => {
+	// The live Console table has one row per model and one cell with BOTH plans.
+	// Go Plus is emphasized — preferring <strong> was how $10 Go windows read as
+	// the higher Plus numbers (e.g. 26,000 instead of 6,500).
+	const fixture = `
+		<table>
+			<thead><tr><th>Model</th><th>Relative request allowances</th><th>Est. requests / 5 hr</th><th>Monthly limit</th></tr></thead>
+			<tbody>
+				<tr data-model="kimi-k3" data-layer="model-row">
+					<th>Kimi K3</th><td aria-hidden="true"></td>
+					<td data-allowance-type="requests">
+						<span data-layer="allowance" data-plan="go">6,500</span>
+						<span data-layer="allowance" data-plan="go-plus"><strong>26,000</strong></span>
+						<span class="sr-only">Go: 6,500; Go Plus: 26,000</span>
+					</td>
+				</tr>
+				<tr data-model="beam-contributor" data-layer="model-row">
+					<th>Beam Contributor</th><td aria-hidden="true"></td>
+					<td data-allowance-type="requests">
+						<span data-layer="allowance" data-plan="go">∞</span>
+						<span data-layer="allowance" data-plan="go-plus">∞</span>
+					</td>
+				</tr>
+			</tbody>
+		</table>`;
+
+	it('reads the $10 Go count from the go-tagged value, not the emphasized Plus value', () => {
+		const { usageLimits } = parseConsoleUsageLimits(parse(fixture), new Map());
+
+		expect(usageLimits.go['kimi-k3']).toEqual({
+			requestsPer5h: 6500,
+			requestsPerWeek: 0,
+			requestsPerMonth: 0,
+			unlimited: false
+		});
+		expect(usageLimits.plus['kimi-k3']?.requestsPer5h).toBe(26000);
+	});
+
+	it('uses data-model as the id and records ∞ as unlimited', () => {
+		const { usageLimits, officialModelIds, docsRows } = parseConsoleUsageLimits(
+			parse(fixture),
+			new Map()
+		);
+
+		expect(usageLimits.go['beam-contributor']?.unlimited).toBe(true);
+		expect(usageLimits.plus['beam-contributor']?.unlimited).toBe(true);
+		expect([...officialModelIds]).toEqual(['kimi-k3', 'beam-contributor']);
+		expect(docsRows).toBe(2);
+	});
+
+	it('maps data-model through the API name map when the slug differs', () => {
+		const nameMap = new Map([[normalizeName('kimi-k3'), 'kimi-k3']]);
+		const { usageLimits } = parseConsoleUsageLimits(parse(fixture), nameMap);
+
+		expect(Object.keys(usageLimits.go)).toContain('kimi-k3');
 	});
 });

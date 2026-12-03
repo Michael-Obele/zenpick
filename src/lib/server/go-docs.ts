@@ -11,10 +11,11 @@ import type {
 import { cacheGet, cacheSet, GO_DOCS_PRICING_TTL } from '$lib/cache';
 import { goIdToName } from './opencode-go';
 
-// The Go pricing/limits tables moved from /docs/go/ (now 404) to the v2 docs.
-// The table structure (2 pricing tables then 2 usage tables, Go then Go Plus) is
-// unchanged — only the URL moved.
+// Pricing lives in the v2 docs; the request-window limits now live on the
+// interactive Console page. The Console puts BOTH plans in one row, tagged by
+// data-plan="go" / "go-plus" — the docs page no longer publishes a limits table.
 const GO_DOCS_URL = 'https://opencode.ai/v2/docs/console/go';
+const GO_CONSOLE_URL = 'https://opencode.ai/console/go';
 const GO_API_BASE = 'https://opencode.ai/zen/go/v1';
 const CACHE_KEY = 'go-docs-data';
 
@@ -104,16 +105,15 @@ export function parsePrice(s: string): number | null {
 }
 
 /**
- * Combined Go docs data: pricing (per 1M tokens) + usage limits
- * (estimated request counts per quota window). Both are scraped from the
- * same docs/go/ page in a single fetch.
+ * Combined Go docs data: pricing (per 1M tokens) from the docs page plus usage
+ * limits (estimated request counts per quota window) from the Console table.
  */
 export interface GoDocsData {
 	pricing: Record<string, ModelPricing>;
 	/** Per-plan request allowances: `go` is the $10 plan, `plus` is Go Plus. */
 	usageLimits: Record<PlanTier, Record<string, UsageLimits>>;
 	/**
-	 * Official model IDs scraped from the docs usage-limits table.
+	 * Official model IDs scraped from the limits table (now on the Console).
 	 * Used as the source of truth to filter out deprecated/unlisted models
 	 * that the API still returns but the docs no longer endorse.
 	 */
@@ -175,7 +175,10 @@ export function fetchGoDocsPricing(): Promise<Record<string, ModelPricing>> {
 	return fetchGoDocsData().then((d) => d.pricing);
 }
 
-/** Estimated request counts per Go quota window, keyed by Go model ID. */
+/**
+ * Re-reads the per-plan request windows after the docs HTML changed: the
+ * Console prints "∞" for free models where the docs used "Unlimited".
+ */
 export function fetchGoDocsUsageLimits(): Promise<Record<PlanTier, Record<string, UsageLimits>>> {
 	return fetchGoDocsData().then((d) => d.usageLimits);
 }
@@ -195,8 +198,13 @@ export function parseCount(s: string): number | null {
  * instead of dropping the row (which produced a misleading "Unknown" badge).
  */
 export function parseUsageLimitsRow(cells: string[]): UsageLimits | null {
-	if ([cells[1], cells[2], cells[3]].some((c) => /unlimited/i.test(c))) {
-		return { requestsPer5h: 0, requestsPerWeek: 0, requestsPerMonth: 0, unlimited: true };
+	if ([cells[1], cells[2], cells[3]].some((c) => /unlimited|∞/i.test(c))) {
+		return {
+			requestsPer5h: 0,
+			requestsPerWeek: 0,
+			requestsPerMonth: 0,
+			unlimited: true
+		};
 	}
 	const per5h = parseCount(cells[1]);
 	if (per5h == null) return null;
@@ -310,6 +318,85 @@ function cellText(td: NodeHtmlElement): string {
 	if (strong) return strong.text.trim();
 	return td.text.trim();
 }
+const CONSOLE_PLANS = [
+	['go', 'go'],
+	['plus', 'go-plus']
+] as const;
+
+/** Raw per-plan limits from the Console table, before the docs↔API audit. */
+export interface ParsedConsoleUsage {
+	usageLimits: Record<PlanTier, Record<string, UsageLimits>>;
+	officialModelIds: Set<string>;
+	matchedGoIds: Set<string>;
+	unmatchedDocsRows: { name: string; table: 'usage' }[];
+	docsRows: number;
+}
+
+/** `data-model` is the API id on the live page; display names can collide. */
+function consoleRowIdentity(
+	row: NodeHtmlElement,
+	nameMap: Map<string, string>
+): { id: string | null; name: string } {
+	const dataModel = row.getAttribute('data-model')?.trim() ?? '';
+	const name = row.querySelector('th')?.text.trim() || dataModel;
+	const mapped = dataModel ? nameMap.get(normalizeName(dataModel)) || dataModel : null;
+	return { id: mapped || matchDisplayName(name, nameMap), name };
+}
+
+/** One tier's value from a combined cell, never the emphasized neighbour. */
+function consoleAllowance(cell: NodeHtmlElement, plan: string): UsageLimits | null {
+	const value = cell.querySelector(`[data-plan="${plan}"]`)?.text.trim() ?? '';
+	return value ? parseUsageLimitsRow(['Model', value, '', '']) : null;
+}
+
+/**
+ * Parse the Console's combined limits table: one row per model, with the Go
+ * and Go Plus values tagged by `data-plan` in the SAME cell. The emphasized
+ * number is NOT authoritative — it can be the Go Plus value (the old docs made
+ * a promotional Plus number bold), which is how the $10 Go windows ended up
+ * reading as Go Plus. Never infer the tier from table order here.
+ */
+export function parseConsoleUsageLimits(
+	root: NodeHtmlElement,
+	nameMap: Map<string, string>
+): ParsedConsoleUsage {
+	const usageLimits: Record<PlanTier, Record<string, UsageLimits>> = {
+		go: {},
+		plus: {}
+	};
+	const officialModelIds = new Set<string>();
+	const matchedGoIds = new Set<string>();
+	const unmatchedDocsRows: { name: string; table: 'usage' }[] = [];
+	let docsRows = 0;
+
+	for (const row of root.querySelectorAll('tr[data-model]')) {
+		const cell = row.querySelector('td[data-allowance-type="requests"]');
+		if (!cell) continue;
+		docsRows++;
+
+		const { id: goId, name } = consoleRowIdentity(row, nameMap);
+		if (!goId) {
+			unmatchedDocsRows.push({ name, table: 'usage' });
+			continue;
+		}
+		matchedGoIds.add(goId);
+		officialModelIds.add(goId);
+
+		for (const [tier, plan] of CONSOLE_PLANS) {
+			const limits = consoleAllowance(cell, plan);
+			if (limits) usageLimits[tier][goId] = limits;
+		}
+	}
+
+	return {
+		usageLimits,
+		officialModelIds,
+		matchedGoIds,
+		unmatchedDocsRows,
+		docsRows
+	};
+}
+
 /** Raw collections from the docs tables, before the docs↔API audit is built. */
 export interface ParsedGoDocsTables {
 	pricing: Record<string, ModelPricing>;
@@ -321,11 +408,12 @@ export interface ParsedGoDocsTables {
 }
 
 /**
- * Parse both plan tiers out of the docs HTML (pure — no network, no cache):
+ * Parse the docs HTML (pure — no network, no cache):
  *   - pricing tables (Model | Input | Output | Cached Read | Cached Write | Monthly limit),
  *     one per plan (Go first, then Go Plus)
- *   - usage tables (Model | requests/5h | requests/week | requests/month), one per plan
- *     in the SAME order as the pricing tables
+ *   - legacy usage tables (Model | requests/5h | requests/week | requests/month), one per
+ *     plan in the SAME order. The live docs no longer publish these; the Console's
+ *     combined table is parsed by `parseConsoleUsageLimits` and takes precedence.
  *
  * A model can occupy SEVERAL pricing rows: context tiers ("(≤ 100K tokens)" then
  * "(> 100K tokens)") and DeepSeek's time tiers ("(Off-Peak)" then "(Peak)") all
@@ -333,12 +421,47 @@ export interface ParsedGoDocsTables {
  * the base tier first — otherwise the last row wins with the long-context / peak
  * surcharge and the model reads up to 5x too expensive.
  */
+interface DocsTableShape {
+	isUsageTable: boolean;
+	isPricingTable: boolean;
+	modelIdIndex: number;
+	minCells: number;
+}
+
+/** Classify a docs table by its headers; newer tables add a "Model ID" column. */
+function classifyDocsTable(headers: string[]): DocsTableShape {
+	const hasModel = headers.includes('model');
+	const modelIdIndex = headers.findIndex((h) => h.includes('model id'));
+	return {
+		modelIdIndex,
+		// Embedding tables publish only Model, Model ID and Input (3 cells).
+		minCells: modelIdIndex >= 0 ? 2 : 4,
+		isUsageTable:
+			hasModel &&
+			headers.some((h) => h.includes('requests per')) &&
+			headers.some((h) => h.includes('5 hour') || h.includes('week')),
+		isPricingTable:
+			hasModel &&
+			headers.includes('input') &&
+			headers.includes('output') &&
+			headers.some((h) => h.includes('cached read'))
+	};
+}
+
+/** Drop the "Model ID" column so prices land on parsePricingRow's indexes. */
+function docsPriceCells(cells: string[], modelIdIndex: number): string[] {
+	return modelIdIndex > 0 ? cells.filter((_, i) => i !== modelIdIndex) : cells;
+}
+
 export function parseGoDocsTables(
 	root: NodeHtmlElement,
 	nameMap: Map<string, string>
 ): ParsedGoDocsTables {
 	const pricing: Record<string, ModelPricing> = {};
-	const usageLimits: Record<PlanTier, Record<string, UsageLimits>> = { go: {}, plus: {} };
+	const usageLimits: Record<PlanTier, Record<string, UsageLimits>> = {
+		go: {},
+		plus: {}
+	};
 	const officialModelIds = new Set<string>();
 	// The pricing tables come first (one per plan), then the usage tables in the
 	// SAME order — so the Nth usage table belongs to the Nth plan. Index 0 is the
@@ -356,22 +479,10 @@ export function parseGoDocsTables(
 			.querySelectorAll('thead th, tr:first-child td, tr:first-child th')
 			.map((th) => th.text.trim().toLowerCase());
 
-		const hasModel = headers.includes('model');
-
-		// Usage-limits table: "Model", "requests per 5 hour", "requests per week", "requests per month"
-		const isUsageTable =
-			hasModel &&
-			headers.some((h) => h.includes('requests per')) &&
-			headers.some((h) => h.includes('5 hour') || h.includes('week'));
-
-		// Pricing table: "Model", "Input", "Output", "Cached Read", "Cached Write", "Usage"
-		const isPricingTable =
-			hasModel &&
-			headers.includes('input') &&
-			headers.includes('output') &&
-			headers.some((h) => h.includes('cached read'));
-
-		if (!isUsageTable && !isPricingTable) continue;
+		const { isUsageTable, isPricingTable, modelIdIndex, minCells } = classifyDocsTable(headers);
+		// A table with only a "Model ID" column still publishes official models
+		// (decision/embedding models with no request windows).
+		if (!isUsageTable && !isPricingTable && modelIdIndex < 0) continue;
 
 		const tier: PlanTier = isUsageTable ? (usageTableIndex++ === 0 ? 'go' : 'plus') : 'go';
 
@@ -382,16 +493,20 @@ export function parseGoDocsTables(
 			if (rowIdx === 0 && row.querySelectorAll('th').length > 0) continue;
 
 			const cells = row.querySelectorAll('td').map((td) => cellText(td));
-			if (cells.length < 4) continue;
+			if (cells.length < minCells) continue;
 
 			docsRows++;
 			const docsName = cells[0];
 			const goId = matchDisplayName(docsName, nameMap);
 			if (!goId) {
-				unmatchedDocsRows.push({ name: docsName, table: isPricingTable ? 'pricing' : 'usage' });
+				unmatchedDocsRows.push({
+					name: docsName,
+					table: isUsageTable ? 'usage' : 'pricing'
+				});
 				continue;
 			}
 			matchedGoIds.add(goId);
+			officialModelIds.add(goId);
 
 			if (isPricingTable) {
 				// A tiered model repeats its row — context tiers ("(≤ 100K tokens)"
@@ -401,42 +516,76 @@ export function parseGoDocsTables(
 				// later row win would publish the long-context / peak surcharge
 				// (Claude Haiku 5.5 read 5x too expensive).
 				if (!pricing[goId]) {
-					const row = parsePricingRow(cells);
+					const row = parsePricingRow(docsPriceCells(cells, modelIdIndex));
 					if (row) pricing[goId] = row;
 				}
 			} else if (isUsageTable) {
-				officialModelIds.add(goId);
 				const limits = parseUsageLimitsRow(cells);
 				if (limits) usageLimits[tier][goId] = limits;
 			}
 		}
 	}
 
-	return { pricing, usageLimits, officialModelIds, matchedGoIds, unmatchedDocsRows, docsRows };
+	return {
+		pricing,
+		usageLimits,
+		officialModelIds,
+		matchedGoIds,
+		unmatchedDocsRows,
+		docsRows
+	};
+}
+
+/** Fetch an HTML page; a failed limit source must never blank the cached catalog. */
+async function fetchHtml(url: string, label: string): Promise<string | null> {
+	try {
+		const res = await fetch(url);
+		if (!res.ok) {
+			console.error(`[${label}] returned ${res.status}: ${res.statusText}`);
+			return null;
+		}
+		return await res.text();
+	} catch (e) {
+		console.error(`[${label}] fetch failed:`, e);
+		return null;
+	}
 }
 
 /**
- * Fetch combined Go docs data (pricing + per-plan usage limits) from the docs
- * page (cached). Returns cached data instantly; refreshes in background if stale.
+ * Fetch combined Go docs data (pricing + usage limits) from the docs and
+ * Console pages (cached). Returns cached data instantly; refreshes in
+ * background if stale.
  */
 async function refreshGoDocsData(): Promise<GoDocsData> {
-	let text: string;
-	try {
-		const res = await fetch(GO_DOCS_URL);
-		if (!res.ok) {
-			console.error(`[go-docs] returned ${res.status}: ${res.statusText}`);
-			return emptyGoDocsData();
-		}
-		text = await res.text();
-	} catch (e) {
-		console.error('[go-docs] fetch failed:', e);
-		return emptyGoDocsData();
-	}
+	const [docsHtml, consoleHtml] = await Promise.all([
+		fetchHtml(GO_DOCS_URL, 'go-docs'),
+		fetchHtml(GO_CONSOLE_URL, 'go-console')
+	]);
+	if (docsHtml === null) return emptyGoDocsData();
 
 	// Build name map once before the row loop — not per row
 	const nameMap = await buildNameToIdMap();
-	const { pricing, usageLimits, officialModelIds, matchedGoIds, unmatchedDocsRows, docsRows } =
-		parseGoDocsTables(parse(text), nameMap);
+	const parsedDocs = parseGoDocsTables(parse(docsHtml), nameMap);
+	const { pricing } = parsedDocs;
+	let { usageLimits, officialModelIds, matchedGoIds, unmatchedDocsRows, docsRows } = parsedDocs;
+
+	// The Console is authoritative for the request windows. One row carries both
+	// tiers, so its tagged values replace any legacy docs table instead of being
+	// appended to it — otherwise a stale table could overwrite the Go numbers.
+	if (consoleHtml !== null) {
+		const consoleUsage = parseConsoleUsageLimits(parse(consoleHtml), nameMap);
+		if (Object.keys(consoleUsage.usageLimits.go).length > 0) {
+			usageLimits = consoleUsage.usageLimits;
+			// The Console omits decision/embedding models, which the docs still
+			// publish. Keep the docs ids so those models stay in the catalog.
+			officialModelIds = new Set([...officialModelIds, ...consoleUsage.officialModelIds]);
+			matchedGoIds = new Set([...matchedGoIds, ...consoleUsage.matchedGoIds]);
+			unmatchedDocsRows = [...unmatchedDocsRows, ...consoleUsage.unmatchedDocsRows];
+			docsRows += consoleUsage.docsRows;
+		} else {
+			console.warn('[go-console] no per-plan limits parsed — page format may have changed');
+		}
+	}
 
 	const pKeys = Object.keys(pricing);
 	// Union of both plans' keys — a model missing from one tier's table is still

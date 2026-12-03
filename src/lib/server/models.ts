@@ -680,8 +680,8 @@ async function refreshCache(): Promise<GoModel[]> {
 	// Burn-score anchors per plan, derived from that plan's published request
 	// counts, so the 0–100 scale spans the CURRENT catalog spread instead of a
 	// hardcoded range that saturates as counts grow. Free models are excluded
-	// (0/unlimited) and keep their 'free' band. `plus` is null when the docs
-	// publishes no Go Plus usage table.
+	// (0/unlimited) and keep their 'free' band. `plus` is null when the Console
+	// publishes no Go Plus limits.
 	const hasPlus = Object.keys(docsUsage.plus).length > 0;
 	const goScale = deriveBurnScale(Object.values(docsUsage.go).map((u) => u.requestsPer5h));
 	const plusScale = deriveBurnScale(Object.values(docsUsage.plus).map((u) => u.requestsPer5h));
