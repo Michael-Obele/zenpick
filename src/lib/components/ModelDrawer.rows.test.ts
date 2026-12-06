@@ -25,7 +25,8 @@ const ALL_LABELS = [
 	'Speed',
 	'Output cap',
 	'Reasoning efforts',
-	'Knowledge cutoff'
+	'Knowledge cutoff',
+	'Added to Go'
 ];
 
 /** A model carrying every Details fact — each test removes the ones it omits. */
@@ -36,7 +37,8 @@ function fullModel(): DetailRowSource {
 		speed: { tokensPerSecond: 42 },
 		maxOutputTokens: 32_000,
 		reasoningEfforts: ['low', 'high'],
-		knowledgeCutoff: '2025-03-01'
+		knowledgeCutoff: '2025-03-01',
+		addedToGo: '2026-07-22'
 	};
 }
 
@@ -50,7 +52,8 @@ describe('detailRowsFor — the drawer Details rows', () => {
 			speed: null,
 			maxOutputTokens: null,
 			reasoningEfforts: null,
-			knowledgeCutoff: null
+			knowledgeCutoff: null,
+			addedToGo: null
 		};
 
 		expect(labelsFor(model)).toEqual([]);
@@ -74,7 +77,12 @@ describe('detailRowsFor — the drawer Details rows', () => {
 
 		// An empty `reasoningEfforts` array is present-but-meaningless: it joins
 		// to `''` and is dropped, exactly like an absent one.
-		expect(labelsFor(model)).toEqual(['Context window', 'Output cap', 'Knowledge cutoff']);
+		expect(labelsFor(model)).toEqual([
+			'Context window',
+			'Output cap',
+			'Knowledge cutoff',
+			'Added to Go'
+		]);
 	});
 
 	it('formats the values it does render', () => {
@@ -84,7 +92,8 @@ describe('detailRowsFor — the drawer Details rows', () => {
 			{ label: 'Speed', value: '42 tok/s' },
 			{ label: 'Output cap', value: '32K' },
 			{ label: 'Reasoning efforts', value: 'low, high' },
-			{ label: 'Knowledge cutoff', value: '2025-03-01' }
+			{ label: 'Knowledge cutoff', value: '2025-03-01' },
+			{ label: 'Added to Go', value: '2026-07-22' }
 		]);
 	});
 

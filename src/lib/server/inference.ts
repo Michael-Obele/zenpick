@@ -164,6 +164,8 @@ export function inferModel(
 		openWeight,
 		contextWindow,
 		releaseDate: lsModel?.release_date ?? null,
+		// Filled in by `refreshCache` from the lifecycle sweep; inference is pure.
+		addedToGo: null,
 		pricing,
 		quota: base.quota,
 		burnRate,

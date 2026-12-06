@@ -348,12 +348,14 @@ function flattenCanonicalBenchmarkRows(
  * Force a lifecycle rebuild, ignoring the 24h TTL — the operator escape hatch
  * for the one gap the default refresh leaves.
  *
- * `revalidateModels()` deliberately does NOT rebuild the lifecycle: a ~140-feed
- * Atom sweep must never block a catalog rebuild. But that leaves the ledger
- * with NO invalidation path at all, so after a refresh it mixes a fresh Go
- * universe with an old sweep. This rebuilds the ledger and the canonical
- * benchmark index together (the benchmark builder reads `loadModels()` too), so
- * both agree with the catalog afterwards.
+ * `revalidateModels()` deliberately does NOT rebuild the lifecycle REPORT:
+ * a ~140-feed Atom sweep must never block a catalog rebuild beyond the shared
+ * sweep map's own 24h TTL (the map itself is rebuilt by the catalog only when
+ * absent/stale, and catalog refreshes are stale-while-revalidate). But that
+ * leaves the ledger with NO invalidation path at all, so after a refresh it
+ * mixes a fresh Go universe with an old sweep. This rebuilds the ledger and
+ * the canonical benchmark index together (the benchmark builder reads
+ * `loadModels()` too), so both agree with the catalog afterwards.
  *
  * ORDER MATTERS: the rebuild happens FIRST and the caches are only written once
  * it succeeded. Clearing before building would delete the previous report, and
@@ -369,7 +371,7 @@ export async function revalidateLifecycle(): Promise<ModelLifecycleReport> {
 	const previous = cacheGet<ModelLifecycleReport>(LIFECYCLE_CACHE_KEY);
 
 	try {
-		const { data, ttl } = await buildModelLifecycle();
+		const { data, ttl } = await buildModelLifecycle(true);
 		cacheSet(LIFECYCLE_CACHE_KEY, data, ttl);
 		// The compare page reads a separate canonical-row cache; clear it too so
 		// an explicit lifecycle revalidation cannot leave it a rebuild behind.
@@ -439,14 +441,15 @@ async function loadCached<T>(
 }
 
 /**
- * Build the ledger, reporting a degraded TTL when models.dev contributed
- * nothing.
+ * The lifecycle sweep as ONE cached map (`model id → GoLifecycle`), shared by
+ * the `/debug` ledger and the catalog's `addedToGo` field. Sweeping in both
+ * places would double the ~140-feed fan-out for the same answer.
  *
- * An empty catalog empties `goProviderIds`, so every candidate is probed as
- * "not in the Go provider" and the ledger prefers `api-unknown` over
- * `api-closed` — a misclassification that must not be cached for 24h.
+ * Built over the full candidate universe (models.dev Go + Zen blocks ∪ live
+ * Go API), so a catalog model whose file models.dev has not published yet
+ * still resolves — to `firstSeen: null`, and the drawer omits its row.
  */
-async function buildModelLifecycle(): Promise<CachedBuild<ModelLifecycleReport>> {
+async function buildLifecycleMap(): Promise<CachedBuild<Map<string, GoLifecycle>>> {
 	const [mdCatalog, liveGo] = await Promise.all([fetchModelsDevCatalog(), fetchGoModels()]);
 
 	// The Go block and the Zen fallback can carry the same id; the Set keeps it
@@ -464,6 +467,44 @@ async function buildModelLifecycle(): Promise<CachedBuild<ModelLifecycleReport>>
 				.map(([id]) => id)
 		)
 	});
+
+	return { data: entries, ttl: catalogTtl(mdCatalog) };
+}
+
+/**
+ * Read the shared sweep map, building it on a miss. Unlike `loadCached` this
+ * RETHROWS a cold failure: `buildModelLifecycle` must fail wholesale so its
+ * caller falls back to the previous report, while a stale map is still worth
+ * serving when a non-forced rebuild fails. `force` (the revalidate escape
+ * hatch) bypasses the fresh entry AND the stale fallback.
+ */
+async function loadLifecycleById(force = false): Promise<Map<string, GoLifecycle>> {
+	const cached = cacheGet<Map<string, GoLifecycle>>(LIFECYCLE_MAP_CACHE_KEY);
+	if (cached && !cached.stale && !force) return cached.data;
+
+	try {
+		const { data, ttl } = await buildLifecycleMap();
+		cacheSet(LIFECYCLE_MAP_CACHE_KEY, data, ttl);
+		return data;
+	} catch (e: unknown) {
+		if (cached && !force) return cached.data;
+		throw e;
+	}
+}
+
+/**
+ * Build the ledger, reporting a degraded TTL when models.dev contributed
+ * nothing.
+ *
+ * An empty catalog empties `goProviderIds`, so every candidate is probed as
+ * "not in the Go provider" and the ledger prefers `api-unknown` over
+ * `api-closed` — a misclassification that must not be cached for 24h.
+ */
+async function buildModelLifecycle(force = false): Promise<CachedBuild<ModelLifecycleReport>> {
+	const [mdCatalog, entries] = await Promise.all([
+		fetchModelsDevCatalog(),
+		loadLifecycleById(force)
+	]);
 
 	// The canonical layer is best-effort: losing it must not throw away the
 	// ledger just populated from ~140 Atom feeds.
@@ -710,6 +751,15 @@ async function refreshCache(): Promise<GoModel[]> {
 	// building it once keeps the per-model lookup cheap.
 	const gamefeelIndex = buildGamefeelIndex(gamefeelRows);
 
+	// `addedToGo` comes from the shared lifecycle sweep (models.dev git
+	// history). Advisory like every enrichment here: a failed sweep leaves the
+	// field null and the drawer simply omits the row.
+	const lifecycleById = await loadLifecycleById().catch((e: unknown) => {
+		const msg = e instanceof Error ? e.message : String(e);
+		console.error('[refreshCache] go lifecycle failed:', msg);
+		return new Map<string, GoLifecycle>();
+	});
+
 	const enriched = filtered.map((gm) => {
 		// Fuzzy-match against modelgrep data (no hardcoded ID mapping)
 		const mgModel = fuzzyMatchModelgrep(gm.id, mgResult.all);
@@ -767,7 +817,8 @@ async function refreshCache(): Promise<GoModel[]> {
 				id: gm.id,
 				name: model.name,
 				displayName: model.displayName
-			})
+			}),
+			addedToGo: lifecycleById.get(gm.id)?.firstSeen ?? null
 		};
 	});
 
@@ -824,6 +875,7 @@ const CACHE_KEY = `go-models-enriched:${fnv1a(
 		fetchGamefeelRows,
 		buildGamefeelIndex,
 		lookupGamefeel,
+		loadLifecycleById,
 		inferModel,
 		inferBurnDetails,
 		deriveBurnScale,
@@ -881,9 +933,22 @@ const LIFECYCLE_CACHE_KEY = `model-lifecycle:${fnv1a(
 		resolveModelsDevEntry,
 		resolveCanonicalIds,
 		buildModelLifecycle,
+		loadLifecycleById,
+		buildLifecycleMap,
 		buildBenchmarkIndex,
 		flattenBenchmarks
 	]
+		.map((fn) => fn.toString())
+		.join('\n')
+)}`;
+
+/**
+ * Cache key for the shared sweep map behind `addedToGo` and the ledger.
+ * Content-addressed like every other key: editing the sweep or its inputs
+ * invalidates it.
+ */
+const LIFECYCLE_MAP_CACHE_KEY = `go-lifecycle-map:${fnv1a(
+	[fetchGoLifecycle, fetchGoModels, fetchModelsDevCatalog, buildLifecycleMap]
 		.map((fn) => fn.toString())
 		.join('\n')
 )}`;

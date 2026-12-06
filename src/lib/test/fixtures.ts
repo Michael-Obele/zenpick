@@ -73,6 +73,7 @@ export function makeGoModel(partial: Partial<GoModel> = {}): GoModel {
 		openWeight: false,
 		contextWindow: 128_000,
 		releaseDate: '2025-01-01',
+		addedToGo: null,
 		pricing: makePricing(),
 		burnDetails: makeBurnDetails(),
 		quota: makeQuota(),

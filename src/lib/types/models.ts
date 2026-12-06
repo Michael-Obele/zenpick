@@ -30,6 +30,14 @@ export interface GoModel {
 	/** Release date */
 	releaseDate: string | null;
 
+	/**
+	 * ISO date OpenCode first listed this model on Go, from models.dev's
+	 * per-file git history (`providers/opencode-go/models/<id>.toml`).
+	 * NOT `releaseDate` above — that is the upstream launch date (hy3 launched
+	 * upstream 2026-07-06 but joined Go on 2026-07-22). Null when unknown.
+	 */
+	addedToGo: string | null;
+
 	/** Pricing per 1M tokens */
 	pricing: ModelPricing;
 

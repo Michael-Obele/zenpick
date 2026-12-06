@@ -41,6 +41,7 @@ export interface DetailRowSource {
 	maxOutputTokens: number | null;
 	reasoningEfforts: string[] | null;
 	knowledgeCutoff: string | null;
+	addedToGo: string | null;
 }
 
 /** One rendered Details row. */
@@ -80,7 +81,8 @@ export function detailRowsFor(model: DetailRowSource | null): DetailRow[] {
 			value: model?.maxOutputTokens != null ? formatTokens(model.maxOutputTokens) : ''
 		},
 		{ label: 'Reasoning efforts', value: model?.reasoningEfforts?.join(', ') ?? '' },
-		{ label: 'Knowledge cutoff', value: model?.knowledgeCutoff ?? '' }
+		{ label: 'Knowledge cutoff', value: model?.knowledgeCutoff ?? '' },
+		{ label: 'Added to Go', value: model?.addedToGo ?? '' }
 	];
 	return rows.filter((row) => row.value !== '');
 }

@@ -98,7 +98,8 @@ vi.mock('$lib/server/gamefeel', () => ({
 	fetchGamefeelRows: async () => []
 }));
 
-const { loadModelLifecycle, loadCatalogAudit, revalidateLifecycle } = await import('./models');
+const { loadModelLifecycle, loadCatalogAudit, revalidateLifecycle, loadModels } =
+	await import('./models');
 
 /** The 24h TTL a HEALTHY build writes. */
 const LIFECYCLE_TTL = 24 * 60 * 60 * 1000;
@@ -320,6 +321,35 @@ describe('loadCatalogAudit — models.dev drift', () => {
 		expect(audit.modelsDevOnly).toEqual([]);
 		expect(audit.unmatchedDocsRows).toEqual([{ name: 'Claude Haiku 5.5', table: 'pricing' }]);
 		expect(audit.officialModelIds).toEqual(['hy3']);
+	});
+});
+
+describe('addedToGo', () => {
+	it('attaches the lifecycle firstSeen date to catalog models', async () => {
+		fetchGoLifecycle.mockResolvedValue(
+			new Map([
+				[
+					'hy3',
+					{
+						id: 'hy3',
+						status: 'alive' as const,
+						firstSeen: '2026-07-22',
+						killedOn: null,
+						lastTouched: '2026-10-23'
+					}
+				]
+			])
+		);
+
+		const models = await loadModels();
+
+		expect(models.find((m) => m.id === 'hy3')?.addedToGo).toBe('2026-07-22');
+	});
+
+	it('leaves addedToGo null when the sweep has no entry for the model', async () => {
+		const models = await loadModels();
+
+		expect(models.find((m) => m.id === 'hy3')?.addedToGo).toBeNull();
 	});
 });
 
