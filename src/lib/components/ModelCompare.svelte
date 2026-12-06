@@ -830,6 +830,26 @@
 			{/each}
 
 			{#if hasGo}
+				<!-- Added to Go — first models.dev publication date for the Go
+				     provider. A fact, not a scored row: no best-cell highlight. -->
+				<div
+					class="sticky left-0 z-10 border-t border-border/60 bg-muted px-2 py-2.5 text-sm font-medium text-muted-foreground sm:px-3"
+					title="Date OpenCode first listed this model on Go"
+				>
+					Added to Go
+				</div>
+				{#each models as m (m.key)}
+					<div class="border-t border-l border-border/60 px-3 py-2.5 text-sm">
+						{#if m.go?.addedToGo}
+							<span class="text-foreground tabular-nums">{m.go.addedToGo}</span>
+						{:else}
+							<span class="text-xs text-muted-foreground/40">—</span>
+						{/if}
+					</div>
+				{/each}
+			{/if}
+
+			{#if hasGo}
 				<!-- Migration hints -->
 				<div
 					class="sticky left-0 z-10 border-t border-border/60 bg-muted px-2 py-2.5 text-sm font-medium text-muted-foreground sm:px-3"

@@ -27,6 +27,7 @@ const go = makeGoModel({
 		cachedReadPerM: 0.1
 	}),
 	contextWindow: 200_000,
+	addedToGo: '2026-07-22',
 	benchmarks: makeBenchmarks({
 		coding: 55,
 		reasoning: 60,
@@ -137,6 +138,26 @@ describe('ModelCompare', () => {
 		// instead of pretending the plan publishes them.
 		expect(body).toContain('Req / 5h');
 		expect(body).toContain('100');
+	});
+
+	it('shows when the Go model was added to Go', () => {
+		const body = markup();
+
+		expect(body).toContain('Added to Go');
+		expect(body).toContain('2026-07-22');
+	});
+
+	it('omits the date (dash) when the sweep has no entry for a Go model', () => {
+		const undatedGo = makeGoModel({ ...go, addedToGo: null });
+		const undatedRows = buildCatalogRows([undatedGo], [staticPlan([stackModel()])]);
+		const undatedModels = toCompareModels(
+			resolveCompareEntries(undatedRows, ['go:go-model', 'zed:zed-model'])
+		);
+
+		const body = renderBody({ models: undatedModels });
+
+		expect(body).toContain('Added to Go');
+		expect(body).not.toContain('2026-07-22');
 	});
 
 	it('renders plan economics for a static-plan column', () => {
