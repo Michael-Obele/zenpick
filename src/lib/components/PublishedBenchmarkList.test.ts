@@ -26,9 +26,16 @@ const rows: CanonicalBenchmarkRow[] = [
 	}
 ];
 
-function body(activeKey: string | null): string {
+function body(activeKey: string | null, pinnedKey: string | null = null): string {
 	return render(PublishedBenchmarkList, {
-		props: { name: 'Model A', rows, activeKey, onHover: () => {} }
+		props: {
+			name: 'Model A',
+			rows,
+			activeKey,
+			pinnedKey,
+			onHover: () => {},
+			onTogglePin: () => {}
+		}
 	}).body;
 }
 
@@ -47,5 +54,30 @@ describe('PublishedBenchmarkList shared highlight', () => {
 		expect(activeRow).toContain('bg-primary/10 ring-1 ring-primary/20');
 		expect(markup).toContain('font-semibold text-foreground');
 		expect(markup).toContain('opacity-45');
+	});
+
+	it('exposes a pinned result as a pressed toggle', () => {
+		const markup = body('browsecomp', 'browsecomp');
+		const pinnedRow = markup.match(/<button[^>]*data-benchmark-key="browsecomp"[^>]*>/)?.[0];
+		const otherRow = markup.match(
+			/<button[^>]*data-benchmark-key="humanity's last exam"[^>]*>/
+		)?.[0];
+		expect(pinnedRow).toContain('aria-pressed="true"');
+		expect(pinnedRow).toContain('Click to unpin this benchmark');
+		expect(otherRow).toContain('aria-pressed="false"');
+	});
+
+	it('labels rows from the llm-stats ledger with their source', () => {
+		const markup = render(PublishedBenchmarkList, {
+			props: {
+				name: 'Model A',
+				rows: [{ ...rows[1], source: 'llm-stats' as const }],
+				activeKey: null,
+				pinnedKey: null,
+				onHover: () => {},
+				onTogglePin: () => {}
+			}
+		}).body;
+		expect(markup).toContain('llm-stats');
 	});
 });

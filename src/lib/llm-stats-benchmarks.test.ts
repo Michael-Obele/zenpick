@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vite-plus/test';
 import {
 	matchLlmStatsBenchmarkModel,
 	normalizeLlmStatsName,
+	publishedLlmStatsBenchmarks,
 	selectCodingBenchmark,
 	type LlmStatsBenchmarkModel
 } from './llm-stats-benchmarks';
@@ -120,5 +121,52 @@ describe('normalizeLlmStatsName', () => {
 	it('joins ids and display names across punctuation', () => {
 		expect(normalizeLlmStatsName('DeepSeek-V4.1-Flash-1017')).toBe('deepseekv41flash1017');
 		expect(normalizeLlmStatsName('DeepSeek V4.1 Flash 1017')).toBe('deepseekv41flash1017');
+	});
+});
+
+describe('publishedLlmStatsBenchmarks', () => {
+	const lookups = [
+		{
+			id: 'deepseek-v4.1-flash',
+			name: 'DeepSeek V4.1 Flash 1017',
+			canonicalId: 'deepseek/deepseek-v4.1-flash-1017'
+		},
+		// The same catalog id twice must not double-count coverage.
+		{ id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash 1017' },
+		{ id: 'muse-spark-1.3-contributor', name: 'Muse Spark 1.3 Contributor' },
+		{ id: 'muse-spark-1.2-contributor', name: 'Muse Spark 1.2 Contributor' },
+		{ id: 'qwen3.8-max', name: 'Qwen3.8 Max' }
+	];
+
+	it('emits every benchmark for every matched model', () => {
+		const rows = publishedLlmStatsBenchmarks(lookups, models);
+		const deepseek = rows.filter((row) => row.id === 'deepseek-v4.1-flash');
+		expect(deepseek.map((row) => row.name)).toEqual(['deepswe-1.1', 'terminal-bench-4.0']);
+		expect(deepseek[0]).toMatchObject({
+			canonicalId: 'deepseek/deepseek-v4.1-flash-1017',
+			metric: null,
+			score: 77,
+			isPercentage: true
+		});
+	});
+
+	it('counts coverage over distinct matched catalog models', () => {
+		const rows = publishedLlmStatsBenchmarks(lookups, models);
+		const deepswe = rows.find((row) => row.name === 'deepswe-1.1');
+		const terminal = rows.find((row) => row.name === 'terminal-bench-2.1');
+		expect(deepswe).toMatchObject({ coverage: 3, comparable: true });
+		expect(terminal).toMatchObject({ coverage: 2, comparable: false });
+	});
+
+	it('falls back to the catalog id when there is no canonical id', () => {
+		const rows = publishedLlmStatsBenchmarks(
+			[{ id: 'muse-spark-1.3-contributor', name: 'Muse Spark 1.3 Contributor' }],
+			models
+		);
+		expect(rows[0].canonicalId).toBe('muse-spark-1.3-contributor');
+	});
+
+	it('emits nothing for an unmatched or preview model', () => {
+		expect(publishedLlmStatsBenchmarks([{ id: 'hy4', name: 'Hy4' }], models)).toEqual([]);
 	});
 });

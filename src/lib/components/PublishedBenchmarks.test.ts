@@ -97,7 +97,42 @@ describe('PublishedBenchmarks shared hover state', () => {
 		}).body;
 		expect(body).toContain('Model A · 1 result');
 		expect(body).toContain('Model B · 1 result');
-		expect(body).toContain('Hover or focus a result to line up that benchmark across the columns');
+		expect(body).toContain('Hover or focus a result to line up that');
+		expect(body).toContain('click it to pin the highlight');
 		expect(body.match(/data-benchmark-key="browsecomp"/g)).toHaveLength(2);
+	});
+});
+
+describe('PublishedBenchmarks llm-stats rows', () => {
+	it('joins a static model with no modelgrep id by its plan id', () => {
+		const staticModels = [
+			{
+				key: 'copilot:mai',
+				id: 'mai-code-1.1-flash',
+				name: 'MAI Code',
+				go: null,
+				modelgrepId: null
+			}
+		] as unknown as CompareModel[];
+		const llmRows: CanonicalBenchmarkRow[] = [
+			{
+				id: 'mai-code-1.1-flash',
+				canonicalId: 'mai-code-1.1-flash',
+				name: 'gpqa',
+				metric: null,
+				score: 28.18,
+				isPercentage: true,
+				comparable: false,
+				coverage: 1,
+				source: 'llm-stats'
+			}
+		];
+		const body = render(PublishedBenchmarks, {
+			props: { models: staticModels, canonical: llmRows }
+		}).body;
+
+		expect(body).toContain('MAI Code · 1 result');
+		expect(body).toContain('gpqa');
+		expect(body).toContain('llm-stats');
 	});
 });

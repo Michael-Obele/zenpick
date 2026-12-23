@@ -116,6 +116,22 @@ export async function fetchLlmStatsBenchmarks(apiKey: string): Promise<LlmStatsB
 	}
 }
 
+/**
+ * One leaderboard fetch per process at a time.
+ *
+ * The catalog refresh and the compare page's published-benchmark loader can
+ * both ask for the ledger in the same request; sharing the in-flight promise
+ * keeps that to a single 90s-capable call instead of two.
+ */
+let inFlightBenchmarks: Promise<LlmStatsBenchmarkModel[]> | null = null;
+
+export function fetchLlmStatsBenchmarksOnce(apiKey: string): Promise<LlmStatsBenchmarkModel[]> {
+	inFlightBenchmarks ??= fetchLlmStatsBenchmarks(apiKey).finally(() => {
+		inFlightBenchmarks = null;
+	});
+	return inFlightBenchmarks;
+}
+
 /** Closed-source labs whose models we treat as "frontier" replacement targets. */
 const FRONTIER_ORGS = [
 	'openai',

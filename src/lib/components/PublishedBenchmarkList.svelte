@@ -7,10 +7,13 @@
 		rows: CanonicalBenchmarkRow[];
 		/** Benchmark name highlighted in the other columns, or null for no highlight. */
 		activeKey: string | null;
+		/** Benchmark name kept highlighted after the pointer leaves, or null. */
+		pinnedKey: string | null;
 		onHover: (key: string | null) => void;
+		onTogglePin: (key: string) => void;
 	}
 
-	let { name, rows, activeKey, onHover }: Props = $props();
+	let { name, rows, activeKey, pinnedKey, onHover, onTogglePin }: Props = $props();
 
 	function scoreLabel(row: CanonicalBenchmarkRow): string {
 		const value = String(Number(row.score.toFixed(2)));
@@ -29,17 +32,23 @@
 {#snippet resultRow(row: CanonicalBenchmarkRow)}
 	{@const key = benchmarkHoverKey(row.name)}
 	{@const isActive = activeKey === key}
+	{@const isPinned = pinnedKey === key}
 	{@const isMuted = activeKey !== null && !isActive}
 	<li>
 		<button
 			type="button"
 			data-benchmark-key={key}
+			aria-pressed={isPinned}
+			title={isPinned ? 'Click to unpin this benchmark' : 'Click to pin this benchmark'}
 			class="flex w-full items-start justify-between gap-3 rounded-md px-1 py-0.5 text-left text-xs transition-colors {isActive
 				? 'bg-primary/10 ring-1 ring-primary/20'
 				: ''} {isMuted ? 'opacity-45' : ''}"
 			onfocus={() => onHover(key)}
 			onblur={() => onHover(null)}
-			onclick={() => onHover(isActive ? null : key)}
+			onclick={() => onTogglePin(key)}
+			onkeydown={(event) => {
+				if (event.key === 'Escape' && isPinned) onTogglePin(key);
+			}}
 		>
 			<span class="text-muted-foreground">
 				{row.name}{#if row.metric}<span class="text-muted-foreground/60"> · {row.metric}</span>{/if}
@@ -47,6 +56,12 @@
 					<span
 						class="ml-1 rounded border border-border px-1 py-px text-[9px] text-muted-foreground/70"
 						>comparable</span
+					>
+				{/if}
+				{#if row.source === 'llm-stats'}
+					<span
+						class="ml-1 rounded border border-border px-1 py-px text-[9px] text-muted-foreground/70"
+						>llm-stats</span
 					>
 				{/if}
 			</span>
@@ -69,7 +84,7 @@
 			onpointermove={(event) => onHover(hoveredKey(event))}
 			onpointerleave={() => onHover(null)}
 		>
-			{#each rows as row, index (`${row.name}|${row.metric ?? ''}|${row.score}|${index}`)}
+			{#each rows as row, index (`${row.source ?? 'models.dev'}|${row.name}|${row.metric ?? ''}|${row.score}|${index}`)}
 				{@render resultRow(row)}
 			{/each}
 		</ul>

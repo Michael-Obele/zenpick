@@ -11,8 +11,27 @@
 
 	let { models, canonical }: Props = $props();
 
-	/** Shared across columns so one hovered result highlights every model's row. */
-	let activeBenchmark = $state<string | null>(null);
+	/**
+	 * Two layers of highlight, shared across columns:
+	 *  - `hovered` is transient: pointer over a result, or keyboard focus.
+	 *  - `pinned` is sticky: a click keeps the result highlighted after the
+	 *    pointer leaves, so a benchmark can be read across columns without
+	 *    holding the mouse still.
+	 * Hover wins while it lasts, then the pin comes back.
+	 */
+	let hoveredBenchmark = $state<string | null>(null);
+	let pinnedBenchmark = $state<string | null>(null);
+	let activeBenchmark = $derived(hoveredBenchmark ?? pinnedBenchmark);
+
+	/** Click toggles the pin; unpinning also drops the transient hover so the click has visible feedback. */
+	function togglePin(key: string) {
+		if (pinnedBenchmark === key) {
+			pinnedBenchmark = null;
+			hoveredBenchmark = null;
+			return;
+		}
+		pinnedBenchmark = key;
+	}
 
 	/**
 	 * Canonical rows are published per models.dev canonical id but carry the Go
@@ -33,10 +52,26 @@
 		return { go, byCanonicalId };
 	});
 
+	/**
+	 * One model's rows, deduped by source + benchmark + score. A Go column and a
+	 * static column can resolve the same upstream model through different ids,
+	 * and the same benchmark must not render twice in one list.
+	 */
 	function rowsFor(m: CompareModel): CanonicalBenchmarkRow[] {
-		if (m.go) return byModel.go.get(modelIdentityKey(m.go.id)) ?? [];
-		const key = m.modelgrepId;
-		return key ? (byModel.byCanonicalId.get(modelIdentityKey(key)) ?? []) : [];
+		let rows: CanonicalBenchmarkRow[];
+		if (m.go) {
+			rows = byModel.go.get(modelIdentityKey(m.go.id)) ?? [];
+		} else {
+			const key = m.modelgrepId ?? m.id;
+			rows = byModel.byCanonicalId.get(modelIdentityKey(key)) ?? [];
+		}
+		const seen = new Set<string>();
+		return rows.filter((row) => {
+			const key = `${row.source ?? 'models.dev'}|${row.name}|${row.metric ?? ''}|${row.score}`;
+			if (seen.has(key)) return false;
+			seen.add(key);
+			return true;
+		});
 	}
 </script>
 
@@ -51,10 +86,11 @@
 	class="border-t border-l border-border/60 bg-muted px-3 py-2.5 text-xs leading-relaxed text-muted-foreground"
 	style="grid-column: 2 / -1"
 >
-	Each list is that model's own published results. Read each list on its own; benchmark versions and
-	metrics differ. Hover or focus a result to line up that benchmark across the columns. A list
-	appears when models.dev publishes one for that model, on Go or on a static plan; otherwise the
-	column shows a dash. “Comparable” marks a pair reported by at least three catalog models.
+	Each list is that model's own published results, gathered from models.dev and LLM Stats. Read each
+	list on its own; benchmark versions and metrics differ. Hover or focus a result to line up that
+	benchmark across the columns, or click it to pin the highlight. A list appears when a source
+	publishes one for that model, on Go or on a static plan; otherwise the column shows a dash.
+	“Comparable” marks a pair reported by at least three catalog models.
 </div>
 <div
 	class="sticky left-0 z-10 flex items-center border-t border-border/60 bg-muted px-2 py-2.5 text-sm font-medium text-muted-foreground sm:px-3"
@@ -67,7 +103,9 @@
 			name={m.name}
 			rows={rowsFor(m)}
 			activeKey={activeBenchmark}
-			onHover={(key) => (activeBenchmark = key)}
+			pinnedKey={pinnedBenchmark}
+			onHover={(key) => (hoveredBenchmark = key)}
+			onTogglePin={togglePin}
 		/>
 	</div>
 {/each}

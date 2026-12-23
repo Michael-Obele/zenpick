@@ -19,13 +19,16 @@ import { fetchGoDocsData, emptyGoDocsData, withModelsDevDrift } from '$lib/serve
 import {
 	fetchLlmStatsModels,
 	fetchLlmStatsBenchmarks,
+	fetchLlmStatsBenchmarksOnce,
 	filterFrontierModels,
 	matchLlmStatsModel,
 	FRONTIER_MAX_AGE_DAYS
 } from '$lib/server/llm-stats';
 import {
 	matchLlmStatsBenchmarkModel,
+	publishedLlmStatsBenchmarks,
 	selectCodingBenchmark,
+	type LlmStatsBenchmarkLookup,
 	type LlmStatsBenchmarkModel
 } from '$lib/llm-stats-benchmarks';
 import { inferModel, inferMigrationHints } from '$lib/server/inference';
@@ -187,6 +190,11 @@ export interface CanonicalBenchmarkRow {
 	comparable: boolean;
 	/** How many live Go models report this exact name|metric pair. */
 	coverage: number;
+	/**
+	 * Which published ledger the row came from. Optional so the debug ledger
+	 * and older consumers can omit it; absent means models.dev.
+	 */
+	source?: 'models.dev' | 'llm-stats';
 }
 
 /**
@@ -252,25 +260,28 @@ export async function loadModelLifecycle(): Promise<ModelLifecycleReport> {
 }
 
 /**
- * Canonical benchmark rows for the compare page, joined to the live Go catalog.
+ * Published benchmark rows for the compare page, joined to every plan's catalog.
+ *
+ * Two ledgers feed one list per model:
+ *  - models.dev's `models.json` canonical layer, metric-qualified;
+ *  - LLM Stats' leaderboard, which publishes ~15 individual datasets per model
+ *    (DeepSWE, Terminal-Bench, SWE-bench Pro, GPQA, …).
  *
  * Deliberately separate from `loadModelLifecycle`: the ledger also sweeps ~140
- * Atom feeds, which the compare page must never wait for. This loader reads the
- * same `models.json` canonical layer and the same `buildBenchmarkIndex`, but
- * only flattens the benchmark rows. Cached for `MODELS_TTL` (6h) so it tracks
- * catalog additions without waiting for the ledger's 24h sweep.
+ * Atom feeds, which the compare page must never wait for. Cached for
+ * `MODELS_TTL` (6h) so it tracks catalog additions without waiting for the
+ * ledger's 24h sweep.
  *
  * The rows stay metric-qualified. The UI lists them per model and never crowns
- * a winner across different `name|metric` pairs, which is what keeps
- * Terminal-Bench 4.0 (42.3) and Terminal-Bench 2.1 (88.8) from being read as a
- * head-to-head.
+ * a winner across different benchmarks, which is what keeps Terminal-Bench 4.0
+ * (42.3) and Terminal-Bench 2.1 (88.8) from being read as a head-to-head.
  */
 export async function loadCanonicalBenchmarkRows(): Promise<CanonicalBenchmarkRow[]> {
 	return loadCached(CANONICAL_ROWS_CACHE_KEY, buildCanonicalBenchmarkRows, []);
 }
 
 async function buildCanonicalBenchmarkRows(): Promise<CachedBuild<CanonicalBenchmarkRow[]>> {
-	const [models, canonical] = await Promise.all([
+	const [models, canonical, llmBenchmarks] = await Promise.all([
 		loadModels().catch((e: unknown) => {
 			const msg = e instanceof Error ? e.message : String(e);
 			console.error('[models] canonical rows: model catalog failed:', msg);
@@ -280,6 +291,11 @@ async function buildCanonicalBenchmarkRows(): Promise<CachedBuild<CanonicalBench
 			const msg = e instanceof Error ? e.message : String(e);
 			console.error('[models] canonical rows: models.json failed:', msg);
 			return new Map<string, CanonicalModel>();
+		}),
+		fetchLlmStatsBenchmarksOnce(LLM_STATS_API_KEY).catch((e: unknown) => {
+			const msg = e instanceof Error ? e.message : String(e);
+			console.error('[models] canonical rows: llm-stats leaderboard failed:', msg);
+			return [] as LlmStatsBenchmarkModel[];
 		})
 	]);
 
@@ -289,13 +305,14 @@ async function buildCanonicalBenchmarkRows(): Promise<CachedBuild<CanonicalBench
 	// The same model can be offered by both static plans. Index it once: a
 	// duplicate id would emit the same benchmark rows twice and blow up the
 	// list's keyed each block in the compare grid.
-	const staticEntries = [
+	const staticModels = [
 		...new Map(
 			[...ZED_PLAN.models, ...COPILOT_PLAN.models]
 				.filter((model) => Boolean(model.modelgrepId))
-				.map((model) => [model.modelgrepId!, model.modelgrepId!] as const)
+				.map((model) => [model.modelgrepId!, model] as const)
 		)
-	].map(([id, canonicalId]) => ({ id, canonicalId }));
+	];
+	const staticEntries = staticModels.map(([id]) => ({ id, canonicalId: id }));
 	const catalogEntries = [
 		...models.map((model) => ({
 			id: model.id,
@@ -304,11 +321,54 @@ async function buildCanonicalBenchmarkRows(): Promise<CachedBuild<CanonicalBench
 		...staticEntries
 	];
 	const index = buildBenchmarkIndex(canonical, catalogEntries);
-	const data = flattenCanonicalBenchmarkRows(index, catalogEntries);
+
+	// The llm-stats matcher reads ids and names: Go rows carry the full lookup,
+	// while a static plan row only has its modelgrep id and display name. A row
+	// without a modelgrep id still gets a chance, keyed by its plan-local id.
+	const llmStaticModels = [
+		...new Map(
+			[...ZED_PLAN.models, ...COPILOT_PLAN.models].map(
+				(model) => [model.modelgrepId ?? model.id, model] as const
+			)
+		)
+	];
+	const llmLookups: LlmStatsBenchmarkLookup[] = [
+		...models.map((model) => ({
+			id: model.id,
+			name: model.name,
+			displayName: model.displayName,
+			llmStatsId: model.llmStatsId,
+			canonicalId: model.canonicalId
+		})),
+		...llmStaticModels.map(([id, model]) => ({
+			id,
+			name: model.name,
+			canonicalId: model.modelgrepId ?? null
+		}))
+	];
+
+	const data = [
+		...flattenCanonicalBenchmarkRows(index, catalogEntries),
+		...publishedLlmStatsBenchmarks(llmLookups, llmBenchmarks).map((row) => ({
+			...row,
+			source: 'llm-stats' as const
+		}))
+	].sort(compareBenchmarkRows);
+
 	// An empty catalog or canonical layer must not be pinned for hours: retry
-	// soon so the next compare view can recover.
+	// soon so the next compare view can recover. A failed llm-stats fetch is
+	// only an enrichment loss, so it keeps the full TTL.
 	const degraded = models.length === 0 || canonical.size === 0;
 	return { data, ttl: degraded ? DEGRADED_MODELS_TTL : MODELS_TTL };
+}
+
+/** Stable display order: model, then benchmark, then metric. */
+function compareBenchmarkRows(a: CanonicalBenchmarkRow, b: CanonicalBenchmarkRow): number {
+	return (
+		a.id.localeCompare(b.id) ||
+		a.name.localeCompare(b.name) ||
+		(a.metric ?? '').localeCompare(b.metric ?? '')
+	);
 }
 
 /** Flatten the canonical index into one row per model × benchmark. */
@@ -332,16 +392,12 @@ function flattenCanonicalBenchmarkRows(
 				score: benchmark.score,
 				isPercentage: benchmark.isPercentage,
 				comparable: index.comparable.has(benchmarkKey(benchmark.name, benchmark.metric)),
-				coverage: benchmark.coverage
+				coverage: benchmark.coverage,
+				source: 'models.dev'
 			});
 		}
 	}
-	return rows.sort(
-		(a, b) =>
-			a.id.localeCompare(b.id) ||
-			a.name.localeCompare(b.name) ||
-			(a.metric ?? '').localeCompare(b.metric ?? '')
-	);
+	return rows;
 }
 
 /**
@@ -592,7 +648,8 @@ function flattenBenchmarks(
 				score: b.score,
 				isPercentage: b.isPercentage,
 				comparable: index.comparable.has(benchmarkKey(b.name, b.metric)),
-				coverage: b.coverage
+				coverage: b.coverage,
+				source: 'models.dev'
 			});
 		}
 	}
@@ -660,7 +717,7 @@ async function refreshCache(): Promise<GoModel[]> {
 			// LLM Stats' leaderboard ledger is the ONLY source with the individual
 			// coding datasets (DeepSWE 1.1, Terminal-Bench, SWE-bench Pro). A failed
 			// fetch leaves the existing `top_scores.code` fallback in place.
-			fetchLlmStatsBenchmarks(LLM_STATS_API_KEY).catch((e: unknown) => {
+			fetchLlmStatsBenchmarksOnce(LLM_STATS_API_KEY).catch((e: unknown) => {
 				const msg = e instanceof Error ? e.message : String(e);
 				console.error('[refreshCache] llm-stats benchmarks failed:', msg);
 				return [] as LlmStatsBenchmarkModel[];
@@ -870,6 +927,7 @@ const CACHE_KEY = `go-models-enriched:${fnv1a(
 		matchLlmStatsModel,
 		blendBenchmarks,
 		fetchLlmStatsBenchmarks,
+		fetchLlmStatsBenchmarksOnce,
 		matchLlmStatsBenchmarkModel,
 		selectCodingBenchmark,
 		fetchGamefeelRows,
@@ -963,8 +1021,12 @@ const CANONICAL_ROWS_CACHE_KEY = `canonical-benchmark-rows:${fnv1a(
 	[
 		loadModels,
 		fetchCanonicalBenchmarks,
+		fetchLlmStatsBenchmarks,
+		fetchLlmStatsBenchmarksOnce,
+		publishedLlmStatsBenchmarks,
 		buildBenchmarkIndex,
 		flattenCanonicalBenchmarkRows,
+		compareBenchmarkRows,
 		buildCanonicalBenchmarkRows
 	]
 		.map((fn) => fn.toString())

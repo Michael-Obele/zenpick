@@ -22,6 +22,7 @@
  * already label their source.
  */
 
+import { MIN_COVERAGE } from '$lib/canonical-benchmarks';
 import { modelIdentityKey } from '$lib/model-identity';
 
 export interface LlmStatsBenchmark {
@@ -147,12 +148,130 @@ export function selectCodingBenchmark(
 
 	// The leaderboard serves coding benchmark scores as 0-1 fractions. A value
 	// above 1 is already a percentage, so it passes through.
-	const score = row.score <= 1 ? Math.round(row.score * 1000) / 10 : row.score;
+	const score = Math.round(toDisplayScale(row.score) * 10) / 10;
 	return {
 		id: PRIMARY_CODING_BENCHMARK,
 		label: PRIMARY_CODING_BENCHMARK_LABEL,
 		score
 	};
+}
+
+/**
+ * The leaderboard's mixed scale, normalized for display: 0-1 fractions become
+ * percentages, values above 1 are already on the 0-100 (or Elo/rating) scale.
+ */
+function toDisplayScale(score: number): number {
+	return score <= 1 ? score * 100 : score;
+}
+
+/** One published llm-stats result, joined to the catalog model it belongs to. */
+export interface PublishedLlmStatsBenchmark {
+	/** Catalog model id (Go id, or a static plan's modelgrep id) this row joins on. */
+	id: string;
+	/** models.dev canonical id, or `id` when the catalog knows none. */
+	canonicalId: string;
+	/** Dataset name as llm-stats publishes it, e.g. "terminal-bench-2.1". */
+	name: string;
+	/** llm-stats names the dataset, so there is no separate metric qualifier. */
+	metric: null;
+	/** Score on the display scale (0-1 fractions scaled to 0-100). */
+	score: number;
+	/** True when `score` is a 0-100 percentage rather than a rating. */
+	isPercentage: boolean;
+	/** Reported by at least MIN_COVERAGE of the matched catalog models. */
+	comparable: boolean;
+	/** How many matched catalog models report this dataset. */
+	coverage: number;
+}
+
+/**
+ * Every published llm-stats benchmark for the catalog models that resolve to a
+ * leaderboard row.
+ *
+ * Matching is the same strict matcher the Coding line uses, so a model never
+ * inherits a sibling checkpoint's results. `comparable` is counted over the
+ * MATCHED catalog models (not the whole leaderboard), mirroring how the
+ * models.dev rows count coverage over the catalog universe.
+ */
+export function publishedLlmStatsBenchmarks(
+	lookups: LlmStatsBenchmarkLookup[],
+	models: LlmStatsBenchmarkModel[]
+): PublishedLlmStatsBenchmark[] {
+	const matches = matchedCatalogModels(lookups, models);
+	const coverage = matchedDatasetCoverage(matches);
+	return matches.flatMap(({ lookup, model }) => publishedRowsFor(lookup, model, coverage));
+}
+
+/** One catalog model resolved to its leaderboard row. */
+interface CatalogBenchmarkMatch {
+	lookup: LlmStatsBenchmarkLookup;
+	model: LlmStatsBenchmarkModel;
+}
+
+/** Resolve each catalog model once: a duplicate id must not double-count coverage. */
+function matchedCatalogModels(
+	lookups: LlmStatsBenchmarkLookup[],
+	models: LlmStatsBenchmarkModel[]
+): CatalogBenchmarkMatch[] {
+	const matches: CatalogBenchmarkMatch[] = [];
+	const seen = new Set<string>();
+	for (const lookup of lookups) {
+		if (seen.has(lookup.id)) continue;
+		seen.add(lookup.id);
+		const model = matchLlmStatsBenchmarkModel(lookup, models);
+		if (model) matches.push({ lookup, model });
+	}
+	return matches;
+}
+
+/**
+ * How many DISTINCT matched models report each dataset.
+ *
+ * Counted per leaderboard model id, not per catalog lookup: a Go column and
+ * its static-plan twin are one model, not two.
+ */
+function matchedDatasetCoverage(matches: CatalogBenchmarkMatch[]): Map<string, number> {
+	const perModel = new Map<string, Set<string>>();
+	for (const { model } of matches) {
+		const names = perModel.get(model.model_id) ?? new Set<string>();
+		for (const benchmark of model.benchmarks) names.add(benchmark.dataset_name);
+		perModel.set(model.model_id, names);
+	}
+
+	const coverage = new Map<string, number>();
+	for (const names of perModel.values()) {
+		for (const name of names) coverage.set(name, (coverage.get(name) ?? 0) + 1);
+	}
+	return coverage;
+}
+
+/** One model's rows, deduped by dataset + normalized score. */
+function publishedRowsFor(
+	lookup: LlmStatsBenchmarkLookup,
+	model: LlmStatsBenchmarkModel,
+	coverage: Map<string, number>
+): PublishedLlmStatsBenchmark[] {
+	const rows: PublishedLlmStatsBenchmark[] = [];
+	const seen = new Set<string>();
+	for (const benchmark of model.benchmarks) {
+		if (!Number.isFinite(benchmark.score)) continue;
+		const score = toDisplayScale(benchmark.score);
+		const key = `${benchmark.dataset_name}|${score}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		const count = coverage.get(benchmark.dataset_name) ?? 0;
+		rows.push({
+			id: lookup.id,
+			canonicalId: lookup.canonicalId ?? lookup.id,
+			name: benchmark.dataset_name,
+			metric: null,
+			score,
+			isPercentage: score >= 0 && score <= 100,
+			comparable: count >= MIN_COVERAGE,
+			coverage: count
+		});
+	}
+	return rows;
 }
 
 export function normalizeLlmStatsName(value: string): string {
