@@ -14,15 +14,22 @@
 	import { findNeed, needAnswer, rankNeed } from '$lib/needs';
 	import { scenarioLabel } from '$lib/scenarios';
 	import { compare } from '$lib/stores/compare.svelte';
+	import {
+		DEFAULT_HIDDEN_HOME_CARDS,
+		hiddenHomeCards,
+		hiddenModelKeys,
+		type HiddenHomeCards
+	} from '$lib/stores/home-prefs.svelte';
 	import { homeSearchSchema } from '$lib/table-search';
 	import {
 		allRowsHidden,
+		cleanHiddenKeys,
 		hiddenCatalogRows,
-		parseHiddenKeys,
 		toggleHiddenKey,
 		visibleCatalogRows
 	} from '$lib/hidden-models';
 	import { useSearchParams } from 'runed/kit';
+	import { onMount } from 'svelte';
 	import { ArrowRight, Brain, Wallet, Server, X } from '@lucide/svelte';
 
 	// The URL is the source of truth for the table's search + leaderboard, so a
@@ -40,8 +47,36 @@
 	let selectedRow = $state<CatalogRow | null>(null);
 	let drawerOpen = $state(false);
 
-	/** Hidden model ids live in the URL, so a curated view is a shareable link. */
-	let hiddenKeys = $derived(parseHiddenKeys(params.hidden));
+	/**
+	 * localStorage is browser-only, so the persisted preferences are read after
+	 * mount. SSR and the first client render use the defaults, keeping hydration
+	 * identical; the stored choice applies on the next tick.
+	 */
+	let mounted = $state(false);
+	onMount(() => (mounted = true));
+
+	/** Hidden model ids live in localStorage, following the browser across visits. */
+	let hiddenKeys = $derived(mounted ? cleanHiddenKeys(hiddenModelKeys.current) : []);
+
+	/** Homepage cards, hidden by the visitor's stored choice. */
+	let hiddenCards = $derived<HiddenHomeCards>(
+		mounted ? hiddenHomeCards.current : DEFAULT_HIDDEN_HOME_CARDS
+	);
+
+	function toggleCard(card: keyof HiddenHomeCards) {
+		hiddenHomeCards.current = {
+			...hiddenHomeCards.current,
+			[card]: !hiddenHomeCards.current[card]
+		};
+	}
+
+	function showCard(card: keyof HiddenHomeCards) {
+		hiddenHomeCards.current = { ...hiddenHomeCards.current, [card]: false };
+	}
+
+	function toggleHiddenModel(key: string) {
+		hiddenModelKeys.current = toggleHiddenKey(cleanHiddenKeys(hiddenModelKeys.current), key);
+	}
 
 	/** Every row opens a drawer; Go rows use the full model panel, the rest share one. */
 	function openDrawer(row: CatalogRow) {
@@ -148,6 +183,23 @@
 	</div>
 {/snippet}
 
+<!-- A hidden card leaves a slim placeholder behind: the section anchor still
+     lands somewhere, and the choice is one click away from being undone. -->
+{#snippet hiddenCard(card: keyof HiddenHomeCards, label: string)}
+	<div
+		class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border bg-card/40 px-5 py-4"
+	>
+		<p class="text-sm text-muted-foreground">{label} is hidden on this page.</p>
+		<button
+			type="button"
+			class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+			onclick={() => showCard(card)}
+		>
+			Show {label.toLowerCase()}
+		</button>
+	</div>
+{/snippet}
+
 <section class="relative">
 	<!-- Animated light rays washing down over the whole homepage -->
 	<LightRays
@@ -234,33 +286,44 @@
 	<div class="mx-auto max-w-6xl px-4 pb-16">
 		<!-- Agent stack -->
 		<section id="agent-stack" class="signal-board-enter motion-delay-100 mb-12">
-			{#await stackPlansPromise}
-				<div class="space-y-3">
-					<div class="h-10 animate-pulse rounded-lg bg-muted"></div>
-					<div class="h-64 animate-pulse rounded-xl bg-muted"></div>
-				</div>
-			{:then plans}
-				<AgentStack {plans} {params} id="agent-stack-panel" />
-			{:catch err}
-				<div
-					role="alert"
-					class="rounded-xl border border-destructive/20 bg-destructive/5 p-8 text-center"
-				>
-					<div class="text-destructive">Failed to load plan data</div>
-					<div class="mt-1 text-sm text-destructive/70">
-						{(err as Error).message}
+			{#if hiddenCards.agentStack}
+				{@render hiddenCard('agentStack', 'Agent stack')}
+			{:else}
+				{#await stackPlansPromise}
+					<div class="space-y-3">
+						<div class="h-10 animate-pulse rounded-lg bg-muted"></div>
+						<div class="h-64 animate-pulse rounded-xl bg-muted"></div>
 					</div>
-				</div>
-			{/await}
+				{:then plans}
+					<AgentStack
+						{plans}
+						{params}
+						id="agent-stack-panel"
+						onHide={() => toggleCard('agentStack')}
+					/>
+				{:catch err}
+					<div
+						role="alert"
+						class="rounded-xl border border-destructive/20 bg-destructive/5 p-8 text-center"
+					>
+						<div class="text-destructive">Failed to load plan data</div>
+						<div class="mt-1 text-sm text-destructive/70">
+							{(err as Error).message}
+						</div>
+					</div>
+				{/await}
+			{/if}
 		</section>
 
 		<!-- Calculator -->
 		<section id="quota-calculator" class="signal-board-enter motion-delay-100 mb-12">
-			{#if calculatorScopeLabel}
+			{#if hiddenCards.workloadFit}
+				{@render hiddenCard('workloadFit', 'Workload fit')}
+			{:else if calculatorScopeLabel}
 				{@render calculatorScopePanel(calculatorScopeLabel)}
 			{:else}
 				{#await modelsPromise then models}
-					<QuotaCalculator {models} {params} />
+					<QuotaCalculator {models} {params} onHide={() => toggleCard('workloadFit')} />
 				{/await}
 			{/if}
 		</section>
@@ -337,8 +400,8 @@
 						bind:need={() => params.need, (v) => (params.need = v)}
 						bind:plan={() => params.plan, setPlan}
 						hiddenModels={hidden}
-						onRestoreHidden={(key) => (params.hidden = toggleHiddenKey(params.hidden, key))}
-						onRestoreAllHidden={() => (params.hidden = '')}
+						onRestoreHidden={(key) => toggleHiddenModel(key)}
+						onRestoreAllHidden={() => (hiddenModelKeys.current = [])}
 					/>
 				</div>
 				<ModelTable
@@ -352,7 +415,7 @@
 					onSelectModel={openDrawer}
 					selectedIds={compare.selection}
 					onToggleCompare={compare.toggle}
-					onHide={(row) => (params.hidden = toggleHiddenKey(params.hidden, row.key))}
+					onHide={(row) => toggleHiddenModel(row.key)}
 					allHidden={allRowsHidden(rows, hiddenKeys)}
 				/>
 			{:catch err}

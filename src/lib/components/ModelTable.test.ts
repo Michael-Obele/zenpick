@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { render } from 'svelte/server';
 import ModelTable from './ModelTable.svelte';
 import { buildCatalogRows, type PlanFilter } from '$lib/catalog';
-import { allRowsHidden, parseHiddenKeys, visibleCatalogRows } from '$lib/hidden-models';
+import { allRowsHidden, visibleCatalogRows } from '$lib/hidden-models';
 import { findNeed } from '$lib/needs';
 import type { PlanId, StackModel, StackPlan } from '$lib/stack/plans';
 import { makeBenchmarks, makeGoModel, makePricing } from '$lib/test/fixtures';
@@ -152,9 +152,9 @@ describe('ModelTable plan scope', () => {
 		expect(markup).toContain('aria-label="Hide Copilot Only from the table"');
 	});
 
-	it('explains the empty state when the URL hid every model', () => {
+	it('explains the empty state when every model is hidden', () => {
 		const originalRows = rows;
-		const hiddenKeys = parseHiddenKeys(originalRows.map((row) => row.key).join(','));
+		const hiddenKeys = originalRows.map((row) => row.key);
 		const visible = visibleCatalogRows(originalRows, hiddenKeys);
 		const markup = render(ModelTable, {
 			props: {

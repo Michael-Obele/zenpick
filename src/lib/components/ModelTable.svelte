@@ -53,7 +53,7 @@
 		onExitNeed?: () => void;
 		/** Hide a catalog row from the table (and every plan view). */
 		onHide?: (row: CatalogRow) => void;
-		/** True when every catalog row is hidden by the URL. */
+		/** True when every catalog row is hidden in the visitor's saved preferences. */
 		allHidden?: boolean;
 	}
 

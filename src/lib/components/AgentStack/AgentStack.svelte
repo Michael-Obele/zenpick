@@ -14,16 +14,20 @@
 	} from '$lib/stack/logic';
 	import type { PlanId, StackPlan } from '$lib/stack/plans';
 	import type { StackParams } from '$lib/stack/search';
+	import CardHideButton from '$lib/components/CardHideButton.svelte';
 	import { GitCompare } from '@lucide/svelte';
 
 	let {
 		plans,
 		params,
-		id = 'agent-stack'
+		id = 'agent-stack',
+		onHide
 	}: {
 		plans: StackPlan[];
 		params: StackParams;
 		id?: string;
+		/** Hides the card from the homepage; absent when the stack is embedded elsewhere. */
+		onHide?: () => void;
 	} = $props();
 
 	let plan = $derived(plans.find((option) => option.id === params.stack) ?? plans[0]);
@@ -54,11 +58,14 @@
 	class="rounded-2xl border border-border bg-card p-5 sm:p-6"
 	aria-labelledby="{id}-title"
 >
-	<p
-		class="font-mono text-xs font-semibold tracking-[0.16em] text-primary uppercase dark:text-primary-strong"
-	>
-		Agent stack
-	</p>
+	<div class="flex items-start justify-between gap-3">
+		<p
+			class="font-mono text-xs font-semibold tracking-[0.16em] text-primary uppercase dark:text-primary-strong"
+		>
+			Agent stack
+		</p>
+		<CardHideButton {onHide} label="the agent stack card" />
+	</div>
 	<h2 id="{id}-title" class="mt-2 text-lg font-semibold tracking-tight text-foreground">
 		Pick a main agent and cheaper sub-agents
 	</h2>

@@ -18,7 +18,9 @@ import { stackSearchSchema } from '$lib/stack/search';
  *   q    — free-text search (model name, provider, tags, capabilities)
  *   need — a NEEDS leaderboard slug, e.g. `cheapest`, `coding`, `vision`
  *   plan — a plan id, defaulting to `go` (OpenCode Go); `''` shows every plan
- *   hidden — comma-separated catalog row keys the user hid from the table
+ *
+ * Hidden models are NOT here: they are a browser preference persisted in
+ * localStorage (see `$lib/stores/home-prefs`), not part of a shareable link.
  *
  * Invalid or missing values fall back to the defaults, and default values are
  * omitted from the URL (`showDefaults` is off), so clearing the search leaves
@@ -46,8 +48,7 @@ export const tableSearchSchema = v.object({
 	plan: v.optional(
 		v.fallback(v.union([v.literal(''), v.picklist(PLAN_IDS as [PlanId, ...PlanId[]])]), 'go'),
 		'go'
-	),
-	hidden: v.optional(v.fallback(v.string(), ''), '')
+	)
 });
 
 export type TableSearchParams = v.InferOutput<typeof tableSearchSchema>;
@@ -55,8 +56,7 @@ export type TableSearchParams = v.InferOutput<typeof tableSearchSchema>;
 export const DEFAULT_TABLE_PARAMS: TableSearchParams = {
 	q: '',
 	need: '',
-	plan: 'go',
-	hidden: ''
+	plan: 'go'
 };
 
 /** Everything the homepage keeps in the URL: the table's keys + the calculator's. */

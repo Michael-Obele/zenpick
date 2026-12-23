@@ -32,13 +32,12 @@ describe('tableSearchSchema plan key', () => {
 	});
 });
 
-describe('tableSearchSchema hidden key', () => {
-	it('defaults to nothing hidden', () => {
-		expect(v.parse(homeSearchSchema, {}).hidden).toBe('');
-		expect(DEFAULT_TABLE_PARAMS.hidden).toBe('');
-	});
-
-	it('keeps the comma-separated keys of a shared link', () => {
-		expect(v.parse(homeSearchSchema, { hidden: 'kimi,claude' }).hidden).toBe('kimi,claude');
+describe('tableSearchSchema keys', () => {
+	it('carries the search, leaderboard and plan defaults', () => {
+		expect(DEFAULT_TABLE_PARAMS).toEqual({ q: '', need: '', plan: 'go' });
+		expect(v.parse(homeSearchSchema, { q: 'vision', need: 'coding' })).toMatchObject({
+			q: 'vision',
+			need: 'coding'
+		});
 	});
 });

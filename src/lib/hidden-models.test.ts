@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vite-plus/test';
 import type { CatalogRow } from '$lib/catalog';
 import {
 	allRowsHidden,
+	cleanHiddenKeys,
 	hiddenCatalogRows,
-	parseHiddenKeys,
 	toggleHiddenKey,
 	visibleCatalogRows
 } from './hidden-models';
@@ -24,29 +24,29 @@ function row(key: string, name: string): CatalogRow {
 	};
 }
 
-describe('parseHiddenKeys', () => {
-	it('splits a URL value into trimmed, unique keys', () => {
-		expect(parseHiddenKeys('kimi, claude, kimi,, ')).toEqual(['kimi', 'claude']);
+describe('cleanHiddenKeys', () => {
+	it('keeps trimmed, unique string keys', () => {
+		expect(cleanHiddenKeys(['kimi', ' claude ', 'kimi', '', 3, null])).toEqual(['kimi', 'claude']);
 	});
 
-	it('treats a missing or empty value as nothing hidden', () => {
-		expect(parseHiddenKeys(null)).toEqual([]);
-		expect(parseHiddenKeys('')).toEqual([]);
+	it('degrades a missing or stale shape to nothing hidden', () => {
+		expect(cleanHiddenKeys(undefined)).toEqual([]);
+		expect(cleanHiddenKeys('kimi,claude')).toEqual([]);
 	});
 });
 
 describe('toggleHiddenKey', () => {
 	it('appends a key without disturbing the others', () => {
-		expect(toggleHiddenKey('kimi,claude', 'glm')).toBe('kimi,claude,glm');
+		expect(toggleHiddenKey(['kimi', 'claude'], 'glm')).toEqual(['kimi', 'claude', 'glm']);
 	});
 
-	it('removes a key and returns a clean URL value', () => {
-		expect(toggleHiddenKey('kimi,claude,glm', 'claude')).toBe('kimi,glm');
-		expect(toggleHiddenKey('claude', 'claude')).toBe('');
+	it('removes a key', () => {
+		expect(toggleHiddenKey(['kimi', 'claude', 'glm'], 'claude')).toEqual(['kimi', 'glm']);
+		expect(toggleHiddenKey(['claude'], 'claude')).toEqual([]);
 	});
 
 	it('ignores a blank key', () => {
-		expect(toggleHiddenKey('kimi', '  ')).toBe('kimi');
+		expect(toggleHiddenKey(['kimi'], '  ')).toEqual(['kimi']);
 	});
 });
 

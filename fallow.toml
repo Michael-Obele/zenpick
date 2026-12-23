@@ -203,9 +203,9 @@ reason = "Price-performance scatter: axis mode, burn-band filter, series styling
 [[health.thresholdOverrides]]
 files = ["src/routes/+page.svelte"]
 functions = ["<template>"]
-maxCyclomatic = 25
-maxCognitive = 30
-reason = "Home orchestrator: agent stack, plan-aware table, need ranking, the two drawer guards and the calculator scope panel; pinned at current score"
+maxCyclomatic = 26
+maxCognitive = 34
+reason = "Home orchestrator: agent stack, plan-aware table, need ranking, the two drawer guards, the calculator scope panel and the hideable agent-stack / workload cards; pinned at current score"
 
 [[health.thresholdOverrides]]
 files = ["src/lib/components/debug/BurnTable.svelte"]

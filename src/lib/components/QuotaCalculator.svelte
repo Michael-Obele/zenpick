@@ -30,6 +30,7 @@
 	import { Badge } from './ui/badge';
 	import { Button } from './ui/button';
 	import { cn, formatCompact } from '$lib/utils';
+	import CardHideButton from '$lib/components/CardHideButton.svelte';
 	import type { GoModel, ModelPricing } from '$lib/types/models';
 
 	interface Props {
@@ -41,9 +42,11 @@
 		 * the query string over each other. This component only touches its own keys.
 		 */
 		params: HomeSearchParamsHook;
+		/** Hides the card from the homepage; absent when the calculator is embedded elsewhere. */
+		onHide?: () => void;
 	}
 
-	let { models, params }: Props = $props();
+	let { models, params, onHide }: Props = $props();
 
 	const SCENARIO_LABELS: Record<string, string> = {
 		coding: 'Coding',
@@ -278,6 +281,7 @@
 					fit for these settings.
 				</Card.Description>
 			</div>
+			<CardHideButton {onHide} label="the workload fit card" />
 		</div>
 	</Card.Header>
 
