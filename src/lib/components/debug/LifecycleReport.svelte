@@ -17,10 +17,10 @@
 	/** How each status reads in the table, and how loud it is. */
 	const STATUS_META: Record<GoLifecycleStatus, { label: string; className: string }> = {
 		drift: { label: 'Drift', className: 'text-amber-600 dark:text-amber-400' },
-		killed: { label: 'Killed', className: 'text-red-500' },
-		deprecated: { label: 'Deprecated', className: 'text-amber-600' },
+		killed: { label: 'Killed', className: 'text-red-600 dark:text-red-400' },
+		deprecated: { label: 'Deprecated', className: 'text-amber-700 dark:text-amber-300' },
 		alive: { label: 'Alive', className: 'text-muted-foreground' },
-		never: { label: 'Never on Go', className: 'text-muted-foreground/60' }
+		never: { label: 'Never on Go', className: 'text-muted-foreground/90' }
 	};
 
 	/**

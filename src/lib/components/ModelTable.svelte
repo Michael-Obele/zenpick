@@ -373,7 +373,7 @@
 					<span class="inline-flex items-center gap-1">
 						Model
 						<nameSort.icon
-							class="size-3 {nameSort.active ? 'text-foreground' : 'text-muted-foreground/40'}"
+							class="size-3 {nameSort.active ? 'text-foreground' : 'text-muted-foreground/90'}"
 						/>
 					</span>
 				</Table.Head>
@@ -388,7 +388,7 @@
 						<intelligenceSort.icon
 							class="size-3 {intelligenceSort.active
 								? 'text-foreground'
-								: 'text-muted-foreground/40'}"
+								: 'text-muted-foreground/90'}"
 						/>
 					</span>
 				</Table.Head>
@@ -400,7 +400,7 @@
 					<span class="inline-flex items-center gap-1">
 						Price / 1M
 						<priceSort.icon
-							class="size-3 {priceSort.active ? 'text-foreground' : 'text-muted-foreground/40'}"
+							class="size-3 {priceSort.active ? 'text-foreground' : 'text-muted-foreground/90'}"
 						/>
 					</span>
 				</Table.Head>
@@ -422,7 +422,7 @@
 								: need.metricLabel
 							: 'Coding'}
 						<codingSort.icon
-							class="size-3 {codingSort.active ? 'text-foreground' : 'text-muted-foreground/40'}"
+							class="size-3 {codingSort.active ? 'text-foreground' : 'text-muted-foreground/90'}"
 						/>
 					</span>
 				</Table.Head>
@@ -435,7 +435,7 @@
 					<span class="inline-flex items-center gap-1">
 						Gamefeel
 						<gamefeelSort.icon
-							class="size-3 {gamefeelSort.active ? 'text-foreground' : 'text-muted-foreground/40'}"
+							class="size-3 {gamefeelSort.active ? 'text-foreground' : 'text-muted-foreground/90'}"
 						/>
 					</span>
 				</Table.Head>
@@ -520,7 +520,7 @@
 								e.stopPropagation();
 								onHide(row);
 							}}
-							class="mx-auto flex size-5 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+							class="mx-auto flex size-5 items-center justify-center rounded-md text-muted-foreground/90 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 						>
 							<EyeOff class="size-3.5" />
 						</button>
@@ -556,17 +556,17 @@
 						{#if display.burn}
 							<BurnBadge burnDetails={display.burn} />
 						{:else}
-							<span class="text-muted-foreground/40">—</span>
+							<span class="text-muted-foreground/90">—</span>
 						{/if}
 					</Table.Cell>
 					<Table.Cell class="hidden text-sm tabular-nums md:table-cell">
 						<BurnScoreCell burn={display.burn} />
 					</Table.Cell>
-					<Table.Cell class="text-sm text-muted-foreground/70 tabular-nums">
+					<Table.Cell class="text-sm text-muted-foreground/90 tabular-nums">
 						{#if display.quota}
 							{display.quota.unlimited ? 'Unlimited' : formatCompact(display.quota.requestsPer5h)}
 						{:else}
-							<span class="text-muted-foreground/40">—</span>
+							<span class="text-muted-foreground/90">—</span>
 						{/if}
 					</Table.Cell>
 					<Table.Cell class="text-sm tabular-nums">
@@ -581,10 +581,10 @@
 									'—'} · bugfix {gamefeel.bugfix ?? '—'} · fetched {gamefeel.capturedOn}"
 							>
 								<span class="text-foreground/80">{gamefeel.overall.toFixed(1)}</span>
-								<span class="text-[10px] text-muted-foreground/60">{gamefeel.effort}</span>
+								<span class="text-[10px] text-muted-foreground/90">{gamefeel.effort}</span>
 							</span>
 						{:else}
-							<span class="text-muted-foreground/30">—</span>
+							<span class="text-muted-foreground/90">—</span>
 						{/if}
 					</Table.Cell>
 					{#if scenario}
@@ -642,7 +642,7 @@
 			<span class="inline-flex items-center gap-1">
 				{label}
 				<indicator.icon
-					class="size-3 {indicator.active ? 'text-foreground' : 'text-muted-foreground/40'}"
+					class="size-3 {indicator.active ? 'text-foreground' : 'text-muted-foreground/90'}"
 				/>
 			</span>
 		</Table.Head>
@@ -658,37 +658,37 @@
 
 {#snippet rankBadge(rank: number | null, activeNeed: NeedSpec | null, name: string)}
 	{#if !activeNeed}
-		<span class="text-sm text-muted-foreground/60 tabular-nums">{rank}</span>
+		<span class="text-sm text-muted-foreground/90 tabular-nums">{rank}</span>
 	{:else if rank == null}
 		<!-- No data for this need's metric: the model is listed but unranked,
 				     so it shows an em dash rather than a rank it was never given. -->
 		<span
-			class="text-sm text-muted-foreground/30"
+			class="text-sm text-muted-foreground/90"
 			title="No {activeNeed.metricLabel.toLowerCase()} data"
 		>
 			—
 		</span>
 	{:else if rank === 1}
 		<span
-			class="inline-flex size-6 items-center justify-center rounded-md bg-amber-400/15 text-amber-500"
+			class="inline-flex size-6 items-center justify-center rounded-md bg-amber-400/15 text-amber-700 dark:text-amber-300"
 			title="#1 {name}"
 		>
 			<Crown class="size-3.5" />
 		</span>
 	{:else if rank === 2}
 		<span
-			class="inline-flex size-6 items-center justify-center rounded-md bg-slate-400/15 text-sm font-semibold text-slate-400 tabular-nums"
+			class="inline-flex size-6 items-center justify-center rounded-md bg-slate-400/15 text-sm font-semibold text-slate-600 tabular-nums dark:text-slate-300"
 		>
 			2
 		</span>
 	{:else if rank === 3}
 		<span
-			class="inline-flex size-6 items-center justify-center rounded-md bg-orange-400/15 text-sm font-semibold text-orange-500 tabular-nums"
+			class="inline-flex size-6 items-center justify-center rounded-md bg-orange-400/15 text-sm font-semibold text-orange-700 tabular-nums dark:text-orange-300"
 		>
 			3
 		</span>
 	{:else}
-		<span class="text-sm text-muted-foreground/50 tabular-nums">{rank}</span>
+		<span class="text-sm text-muted-foreground/90 tabular-nums">{rank}</span>
 	{/if}
 {/snippet}
 
@@ -705,13 +705,13 @@
 				{activeNeed.format(display.value)}
 			</span>
 			{#if display.fit != null}
-				<span class="text-xs text-muted-foreground/60 tabular-nums">fit {display.fit}</span>
+				<span class="text-xs text-muted-foreground/90 tabular-nums">fit {display.fit}</span>
 			{/if}
 		</div>
 	{:else if activeNeed}
 		<!-- Active need, no data for it: an em dash rather than falling through
 				     to the Coding index, which would answer a different question. -->
-		<span class="text-xs text-muted-foreground/40" title="No {activeNeed.metricLabel} data">—</span>
+		<span class="text-xs text-muted-foreground/90" title="No {activeNeed.metricLabel} data">—</span>
 	{:else if row.coding != null}
 		{@const codingNote = benchmarkSourceNote(row.benchmarks?._meta?.coding)}
 		<span
@@ -724,6 +724,6 @@
 			{/if}
 		</span>
 	{:else}
-		<span class="text-muted-foreground/30">—</span>
+		<span class="text-muted-foreground/90">—</span>
 	{/if}
 {/snippet}

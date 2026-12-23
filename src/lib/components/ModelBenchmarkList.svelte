@@ -52,7 +52,7 @@
 								<EstimateBadge />
 							{/if}
 							{#if bench.note}
-								<span class="ml-1 text-[10px] text-muted-foreground/70">via {bench.note}</span>
+								<span class="ml-1 text-[10px] text-muted-foreground/90">via {bench.note}</span>
 							{/if}
 						</span>
 						<span class="font-medium text-foreground tabular-nums">{bench.value.toFixed(1)}</span>

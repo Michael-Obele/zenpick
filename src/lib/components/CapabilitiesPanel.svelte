@@ -22,14 +22,14 @@
 	<section>
 		<h3 class="mb-2 text-sm font-medium text-muted-foreground">Capabilities</h3>
 		<div class="rounded-lg border border-border p-3">
-			<div class="text-[11px] font-medium tracking-wider text-muted-foreground/60 uppercase">
+			<div class="text-[11px] font-medium tracking-wider text-muted-foreground/90 uppercase">
 				Accepts
 			</div>
 			<ul class="mt-2 grid gap-x-4 gap-y-2 sm:grid-cols-2">
 				{#each capabilities.input as m (m)}
 					{@const Icon = CAPABILITY_ICONS[m]}
 					<li class="flex items-center gap-2 text-sm">
-						<Icon class="size-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+						<Icon class="size-3.5 shrink-0 text-muted-foreground/90" aria-hidden="true" />
 						<span class="shrink-0 text-foreground/80">{MODALITY_LABEL[m]}</span>
 						<span class="truncate text-xs text-muted-foreground">{MODALITY_HINT[m]}</span>
 					</li>
@@ -38,7 +38,7 @@
 
 			{#if notableOutput.length > 0}
 				<div class="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
-					<span class="text-[11px] font-medium tracking-wider text-muted-foreground/60 uppercase">
+					<span class="text-[11px] font-medium tracking-wider text-muted-foreground/90 uppercase">
 						Produces
 					</span>
 					<CapabilityBadges {capabilities} kind="output" />
@@ -47,7 +47,7 @@
 
 			{#if features.length > 0}
 				<div class="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
-					<span class="text-[11px] font-medium tracking-wider text-muted-foreground/60 uppercase">
+					<span class="text-[11px] font-medium tracking-wider text-muted-foreground/90 uppercase">
 						Supports
 					</span>
 					<CapabilityBadges {capabilities} kind="features" />

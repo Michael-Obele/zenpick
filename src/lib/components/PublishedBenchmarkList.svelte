@@ -50,17 +50,17 @@
 				if (event.key === 'Escape' && isPinned) onTogglePin(key);
 			}}
 		>
-			<span class="text-muted-foreground">
-				{row.name}{#if row.metric}<span class="text-muted-foreground/60"> · {row.metric}</span>{/if}
+			<span class={isActive ? 'text-foreground' : 'text-muted-foreground'}>
+				{row.name}{#if row.metric}<span class="text-muted-foreground/90"> · {row.metric}</span>{/if}
 				{#if row.comparable}
 					<span
-						class="ml-1 rounded border border-border px-1 py-px text-[9px] text-muted-foreground/70"
+						class="ml-1 rounded border border-border px-1 py-px text-[9px] text-muted-foreground/90"
 						>comparable</span
 					>
 				{/if}
 				{#if row.source === 'llm-stats'}
 					<span
-						class="ml-1 rounded border border-border px-1 py-px text-[9px] text-muted-foreground/70"
+						class="ml-1 rounded border border-border px-1 py-px text-[9px] text-muted-foreground/90"
 						>llm-stats</span
 					>
 				{/if}
@@ -90,5 +90,5 @@
 		</ul>
 	</details>
 {:else}
-	<span class="text-xs text-muted-foreground/40">—</span>
+	<span class="text-xs text-muted-foreground/90">—</span>
 {/if}

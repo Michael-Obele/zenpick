@@ -24,12 +24,13 @@
 	import {
 		allRowsHidden,
 		cleanHiddenKeys,
-		hiddenCatalogRows,
+		hiddenModelEntries,
 		toggleHiddenKey,
 		visibleCatalogRows
 	} from '$lib/hidden-models';
 	import { useSearchParams } from 'runed/kit';
 	import { onMount } from 'svelte';
+	import { toast } from 'svelte-sonner';
 	import { ArrowRight, Brain, Wallet, Server, X } from '@lucide/svelte';
 
 	// The URL is the source of truth for the table's search + leaderboard, so a
@@ -74,8 +75,17 @@
 		hiddenHomeCards.current = { ...hiddenHomeCards.current, [card]: false };
 	}
 
-	function toggleHiddenModel(key: string) {
-		hiddenModelKeys.current = toggleHiddenKey(cleanHiddenKeys(hiddenModelKeys.current), key);
+	function toggleHiddenModel(key: string, name = key) {
+		const stored = cleanHiddenKeys(hiddenModelKeys.current);
+		const wasHidden = stored.includes(key);
+		hiddenModelKeys.current = toggleHiddenKey(stored, key);
+		// Hiding removes the row, so the undo must be reachable without the row:
+		// the toast restores it, and the Hidden menu lists every stored key.
+		if (!wasHidden) {
+			toast(`Hid ${name}`, {
+				action: { label: 'Undo', onClick: () => toggleHiddenModel(key, name) }
+			});
+		}
 	}
 
 	/** Every row opens a drawer; Go rows use the full model panel, the rest share one. */
@@ -221,7 +231,9 @@
 				>
 					Spend your AI budget
 					<br class="hidden sm:inline" />
-					<span class="text-stroke-bg text-primary">on the right model</span>
+					<span class="text-stroke-bg text-primary dark:text-primary-strong"
+						>on the right model</span
+					>
 				</h1>
 
 				<!-- Supporting copy -->
@@ -337,7 +349,7 @@
 				</div>
 			{:then rows}
 				{@const visible = visibleCatalogRows(rows, hiddenKeys)}
-				{@const hidden = hiddenCatalogRows(rows, hiddenKeys)}
+				{@const hidden = hiddenModelEntries(rows, hiddenKeys)}
 				<div class="mb-4 flex items-center justify-between">
 					<div class="flex items-center gap-3">
 						<h2 class="text-lg font-semibold text-foreground">Compare Models</h2>
@@ -415,7 +427,7 @@
 					onSelectModel={openDrawer}
 					selectedIds={compare.selection}
 					onToggleCompare={compare.toggle}
-					onHide={(row) => toggleHiddenModel(row.key)}
+					onHide={(row) => toggleHiddenModel(row.key, row.name)}
 					allHidden={allRowsHidden(rows, hiddenKeys)}
 				/>
 			{:catch err}
@@ -557,10 +569,10 @@
 		</section>
 
 		<!-- Footer (in-page attribution & tagline) -->
-		<div class="mt-20 text-center text-sm text-muted-foreground/60">
+		<div class="mt-20 text-center text-sm text-muted-foreground/90">
 			<p>
 				Made to stop developers wasting money on the
-				<span class="text-muted-foreground/70">wrong model.</span>
+				<span class="text-muted-foreground/90">wrong model.</span>
 			</p>
 		</div>
 	</div>

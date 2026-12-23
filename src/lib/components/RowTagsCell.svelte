@@ -20,7 +20,7 @@
 			</span>
 		{/each}
 		{#if row.go.tags.length > 2}
-			<span class="text-xs text-muted-foreground/40">+{row.go.tags.length - 2}</span>
+			<span class="text-xs text-muted-foreground/90">+{row.go.tags.length - 2}</span>
 		{/if}
 	</div>
 {:else if entry?.note}
@@ -28,5 +28,5 @@
 		{entry.note}
 	</span>
 {:else}
-	<span class="text-muted-foreground/40">—</span>
+	<span class="text-muted-foreground/90">—</span>
 {/if}

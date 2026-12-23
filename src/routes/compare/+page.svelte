@@ -497,7 +497,7 @@
 							class={cn(
 								'rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
 								pickerPlan === option.value
-									? 'border-primary/70 bg-primary/10 text-primary'
+									? 'border-primary/70 bg-primary/10 text-primary dark:text-primary-strong'
 									: 'border-border bg-card text-muted-foreground hover:text-foreground'
 							)}
 							onclick={() => (pickerPlan = option.value)}
@@ -620,7 +620,7 @@
 							<GripVertical
 								aria-hidden="true"
 								class={[
-									'mt-0.5 size-3.5 shrink-0 text-muted-foreground/60',
+									'mt-0.5 size-3.5 shrink-0 text-muted-foreground/90',
 									!reorderable && 'invisible'
 								]}
 							/>

@@ -490,7 +490,7 @@
 						{#if m.capabilities}
 							<CapabilityBadges capabilities={m.capabilities} {kind} />
 						{:else}
-							<span class="text-xs text-muted-foreground/40">—</span>
+							<span class="text-xs text-muted-foreground/90">—</span>
 						{/if}
 					</div>
 				{/each}
@@ -520,7 +520,7 @@
 							<EstimateBadge />
 						{/if}
 						{#if note}
-							<span class="text-[10px] text-muted-foreground/70" title="Derived from {note}">
+							<span class="text-[10px] text-muted-foreground/90" title="Derived from {note}">
 								via {note}
 							</span>
 						{/if}
@@ -545,7 +545,7 @@
 							>{value == null ? '—' : value.toFixed(1)}</span
 						>
 						{#if note}
-							<span class="text-[10px] text-muted-foreground/70" title="Derived from {note}">
+							<span class="text-[10px] text-muted-foreground/90" title="Derived from {note}">
 								via {note}
 							</span>
 						{/if}
@@ -801,7 +801,7 @@
 							<Minus class="size-3.5" /> No
 						</span>
 					{:else}
-						<span class="text-xs text-muted-foreground/40">—</span>
+						<span class="text-xs text-muted-foreground/90">—</span>
 					{/if}
 				</div>
 			{/each}
@@ -823,7 +823,7 @@
 							</span>
 						{/each}
 						{#if m.tags.length === 0}
-							<span class="text-xs text-muted-foreground/40">—</span>
+							<span class="text-xs text-muted-foreground/90">—</span>
 						{/if}
 					</div>
 				</div>
@@ -843,7 +843,7 @@
 						{#if m.go?.addedToGo}
 							<span class="text-foreground tabular-nums">{m.go.addedToGo}</span>
 						{:else}
-							<span class="text-xs text-muted-foreground/40">—</span>
+							<span class="text-xs text-muted-foreground/90">—</span>
 						{/if}
 					</div>
 				{/each}
@@ -863,7 +863,7 @@
 							<ul class="space-y-1.5">
 								{#each m.go.migrationHints as hint (hint.model)}
 									<li class="flex items-start gap-1.5 text-xs">
-										<Replace class="mt-0.5 size-3 shrink-0 text-muted-foreground/60" />
+										<Replace class="mt-0.5 size-3 shrink-0 text-muted-foreground/90" />
 										<span class="leading-snug">
 											<span class="font-medium text-foreground">{hint.model}</span>
 											<span class="text-muted-foreground"> — {hint.reason}</span>
@@ -873,11 +873,11 @@
 							</ul>
 						{:else if m.go && !m.go.openWeight}
 							<span class="inline-flex items-start gap-1.5 text-xs text-muted-foreground">
-								<LockKeyhole class="mt-0.5 size-3 shrink-0 text-muted-foreground/60" />
+								<LockKeyhole class="mt-0.5 size-3 shrink-0 text-muted-foreground/90" />
 								<span class="leading-snug">Closed-source — no open alternative to compare</span>
 							</span>
 						{:else}
-							<span class="text-xs text-muted-foreground/40">—</span>
+							<span class="text-xs text-muted-foreground/90">—</span>
 						{/if}
 					</div>
 				{/each}

@@ -145,7 +145,7 @@
 		'way-below': 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-400',
 		below: 'border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-300',
 		'just-below': 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-		par: 'border-primary/40 bg-primary/10 text-primary',
+		par: 'border-primary/40 bg-primary/10 text-primary dark:text-primary-strong',
 		'just-above': 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
 		above: 'border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300',
 		'way-above': 'border-emerald-500/50 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
@@ -281,7 +281,7 @@
 								{#if c.rel}
 									<div class="flex items-center gap-1 text-xs tabular-nums">
 										<span class="text-foreground">{c.go?.toFixed(1)}</span>
-										<span class="text-muted-foreground/60">vs</span>
+										<span class="text-muted-foreground/90">vs</span>
 										<span class="text-muted-foreground">{c.theirs?.toFixed(1)}</span>
 									</div>
 									<span
@@ -293,7 +293,7 @@
 										{c.rel.word}
 									</span>
 								{:else}
-									<span class="text-xs text-muted-foreground/40">—</span>
+									<span class="text-xs text-muted-foreground/90">—</span>
 								{/if}
 							</td>
 						{/each}
@@ -303,7 +303,7 @@
 									{row.comparable.map((k) => CATS.find((c) => c.key === k)?.label).join(' · ')}
 								</span>
 							{:else}
-								<span class="text-xs text-muted-foreground/40">—</span>
+								<span class="text-xs text-muted-foreground/90">—</span>
 							{/if}
 						</td>
 					</tr>

@@ -130,7 +130,7 @@
 				{#each DEBUG_FORMATS as f (f)}
 					<button
 						class="px-3 py-1.5 text-xs font-medium transition-colors {format === f
-							? 'bg-primary/10 text-primary'
+							? 'bg-primary/10 text-primary dark:text-primary-strong'
 							: 'text-muted-foreground hover:text-foreground'}"
 						aria-pressed={format === f}
 						onclick={() => (params.format = f)}
@@ -182,7 +182,7 @@
 			target="_blank"
 			rel="noopener">JSON</a
 		>
-		<span class="text-muted-foreground/60">(served by /debug/export)</span>
+		<span class="text-muted-foreground/90">(served by /debug/export)</span>
 	</p>
 
 	{#if format === 'html'}

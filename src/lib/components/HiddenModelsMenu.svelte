@@ -30,7 +30,8 @@
 		<Popover.Header>
 			<Popover.Title>Hidden models</Popover.Title>
 			<Popover.Description>
-				Hidden rows stay out of the table and its rankings on every plan.
+				Hidden models stay out of the table and its rankings on every plan. This list is saved in
+				this browser, and Show puts a model back.
 			</Popover.Description>
 		</Popover.Header>
 		<div class="mt-3 max-h-64 space-y-0.5 overflow-y-auto">

@@ -43,28 +43,45 @@
 	 * merge is always exactly one need + one scenario.
 	 */
 
-	/** Static Tailwind-safe active classes per need (data-state selectors must be literal). */
+	/**
+	 * Static Tailwind-safe active classes per need (data-state selectors must be
+	 * literal). The 700/300 pair keeps the label readable on the 10% tint in both
+	 * themes: a 500-level hue is too light for 12px text on a light surface and
+	 * too dark on a dark one.
+	 */
 	const NEED_ACTIVE: Record<string, string> = {
 		coding:
-			'data-[state=on]:border-transparent data-[state=on]:bg-sky-500/10 data-[state=on]:text-sky-500',
+			'data-[state=on]:border-transparent data-[state=on]:bg-sky-500/10 data-[state=on]:text-sky-700 dark:data-[state=on]:text-sky-300',
 		design:
-			'data-[state=on]:border-transparent data-[state=on]:bg-fuchsia-500/10 data-[state=on]:text-fuchsia-500',
+			'data-[state=on]:border-transparent data-[state=on]:bg-fuchsia-500/10 data-[state=on]:text-fuchsia-700 dark:data-[state=on]:text-fuchsia-300',
 		smartest:
-			'data-[state=on]:border-transparent data-[state=on]:bg-violet-500/10 data-[state=on]:text-violet-500',
+			'data-[state=on]:border-transparent data-[state=on]:bg-violet-500/10 data-[state=on]:text-violet-700 dark:data-[state=on]:text-violet-300',
 		reasoning:
-			'data-[state=on]:border-transparent data-[state=on]:bg-amber-500/10 data-[state=on]:text-amber-500',
+			'data-[state=on]:border-transparent data-[state=on]:bg-amber-500/10 data-[state=on]:text-amber-700 dark:data-[state=on]:text-amber-300',
 		vision:
-			'data-[state=on]:border-transparent data-[state=on]:bg-emerald-500/10 data-[state=on]:text-emerald-500',
+			'data-[state=on]:border-transparent data-[state=on]:bg-emerald-500/10 data-[state=on]:text-emerald-700 dark:data-[state=on]:text-emerald-300',
 		'open-source':
-			'data-[state=on]:border-transparent data-[state=on]:bg-slate-500/10 data-[state=on]:text-slate-500',
+			'data-[state=on]:border-transparent data-[state=on]:bg-slate-500/10 data-[state=on]:text-slate-700 dark:data-[state=on]:text-slate-300',
 		'long-context':
-			'data-[state=on]:border-transparent data-[state=on]:bg-teal-500/10 data-[state=on]:text-teal-500',
+			'data-[state=on]:border-transparent data-[state=on]:bg-teal-500/10 data-[state=on]:text-teal-700 dark:data-[state=on]:text-teal-300',
 		cheapest:
-			'data-[state=on]:border-transparent data-[state=on]:bg-orange-500/10 data-[state=on]:text-orange-500'
+			'data-[state=on]:border-transparent data-[state=on]:bg-orange-500/10 data-[state=on]:text-orange-700 dark:data-[state=on]:text-orange-300'
 	};
 
 	const ITEM_BASE =
 		'rounded-full border px-3 py-1.5 text-xs font-medium transition-all data-[state=off]:border-border data-[state=off]:bg-card data-[state=off]:text-muted-foreground hover:border-border hover:text-foreground';
+
+	/**
+	 * Plan chips are plain `aria-pressed` buttons, not ToggleGroup items, so
+	 * `data-[state=…]` variants never apply to them. Their states are literal
+	 * classes, and the active text needs the dark-mode token: `--primary` is a
+	 * dark teal in dark mode and disappears on its own 10% tint.
+	 */
+	const PLAN_ITEM_BASE = 'rounded-full border px-3 py-1.5 text-xs font-medium transition-all';
+	const PLAN_ITEM_OFF =
+		'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground';
+	const PLAN_ITEM_ON =
+		'border-primary/70 bg-primary/10 text-primary dark:border-primary-strong/50 dark:bg-primary-strong/15 dark:text-primary-strong';
 
 	/**
 	 * Fixed-width label gutter. Every band uses the same grid track, so the three
@@ -72,7 +89,7 @@
 	 * line of its own by chips that happen to fill the row. `sm:pt-1.5` matches the
 	 * chips' own top padding, so the label's cap line sits on their text line.
 	 */
-	const LABEL = 'text-xs font-medium tracking-wider text-muted-foreground/60 uppercase sm:pt-1.5';
+	const LABEL = 'text-xs font-medium tracking-wider text-muted-foreground/90 uppercase sm:pt-1.5';
 	const ROW = 'grid gap-1.5 sm:grid-cols-[5rem_1fr] sm:items-start sm:gap-x-3';
 
 	/** Go rows are the only ones with quotas, burn and task fit. */
@@ -150,9 +167,7 @@
 						<button
 							type="button"
 							aria-pressed={plan === option.value}
-							class="{ITEM_BASE} {plan === option.value
-								? 'border-primary/70 bg-primary/10 text-primary'
-								: ''}"
+							class="{PLAN_ITEM_BASE} {plan === option.value ? PLAN_ITEM_ON : PLAN_ITEM_OFF}"
 							onclick={() => (plan = option.value)}
 						>
 							{option.label}
@@ -215,7 +230,7 @@
 					{@const Icon = s.icon}
 					<ToggleGroup.Item
 						value={s.value}
-						class="{ITEM_BASE} data-[state=on]:border-primary/70 data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
+						class="{ITEM_BASE} data-[state=on]:border-primary/70 data-[state=on]:bg-primary/10 data-[state=on]:text-primary dark:data-[state=on]:border-primary-strong/50 dark:data-[state=on]:bg-primary-strong/15 dark:data-[state=on]:text-primary-strong"
 						title="Weighs the ranking by how well each model fits this task"
 					>
 						<Icon class="size-3" />

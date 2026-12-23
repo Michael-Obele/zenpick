@@ -48,7 +48,7 @@
 									<span class="text-muted-foreground tabular-nums">{val.toFixed(1)}</span>
 								</div>
 							{:else}
-								<span class="text-muted-foreground/30">—</span>
+								<span class="text-muted-foreground/90">—</span>
 							{/if}
 						</td>
 					{/each}

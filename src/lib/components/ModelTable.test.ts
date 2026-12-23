@@ -140,7 +140,7 @@ describe('ModelTable plan scope', () => {
 		expect(markup).toContain('Zed A');
 		expect(markup).toContain('Zed B');
 		// The SN column numbers all visible rows, not just the Go ones.
-		const serials = [...markup.matchAll(/text-muted-foreground\/60 tabular-nums">(\d+)</g)].map(
+		const serials = [...markup.matchAll(/text-muted-foreground\/\d+ tabular-nums">(\d+)</g)].map(
 			(match) => match[1]
 		);
 		expect(serials).toEqual(['1', '2']);

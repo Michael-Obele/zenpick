@@ -23,11 +23,11 @@
 						<span
 							class="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
 						>
-							{tag.label} <span class="text-[10px] text-muted-foreground/40">({tag.source})</span>
+							{tag.label} <span class="text-[10px] text-muted-foreground/90">({tag.source})</span>
 						</span>
 					{/each}
 				</div>
-				<div class="mt-2 text-xs text-muted-foreground/60">
+				<div class="mt-2 text-xs text-muted-foreground/90">
 					Benchmarks: coding={m.benchmarks.coding?.toFixed(1) ?? '—'}
 					reasoning={m.benchmarks.reasoning?.toFixed(1) ?? '—'}
 					math={m.benchmarks.math?.toFixed(1) ?? '—'}
@@ -36,7 +36,7 @@
 					ctx={(m.contextWindow ?? 0).toLocaleString()}
 				</div>
 			{:else}
-				<div class="text-xs text-muted-foreground/40">No tags</div>
+				<div class="text-xs text-muted-foreground/90">No tags</div>
 			{/if}
 		</div>
 	{/each}

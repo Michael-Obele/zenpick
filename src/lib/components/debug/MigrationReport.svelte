@@ -48,7 +48,7 @@
 								{/each}
 							</ul>
 						{:else}
-							<span class="text-xs text-muted-foreground/40">—</span>
+							<span class="text-xs text-muted-foreground/90">—</span>
 						{/if}
 					</td>
 				</tr>

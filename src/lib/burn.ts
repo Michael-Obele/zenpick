@@ -16,13 +16,13 @@ export function isFreePricing(pricing: {
 export function burnClasses(rate: BurnRate | (string & {})): string {
 	switch (rate) {
 		case 'free':
-			return 'bg-teal-500/10 text-teal-600 border-teal-500/20';
+			return 'bg-teal-500/10 text-teal-700 border-teal-500/20 dark:text-teal-300';
 		case 'slow':
-			return 'bg-cyan-500/10 text-cyan-500 border-cyan-500/20';
+			return 'bg-cyan-500/10 text-cyan-700 border-cyan-500/20 dark:text-cyan-300';
 		case 'medium':
-			return 'bg-amber-500/10 text-amber-500 border-amber-500/20';
+			return 'bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-300';
 		case 'fast':
-			return 'bg-red-500/10 text-red-500 border-red-500/20';
+			return 'bg-red-500/10 text-red-700 border-red-500/20 dark:text-red-300';
 		default:
 			return 'bg-muted text-muted-foreground border-border';
 	}
@@ -81,16 +81,16 @@ export function burnBandLabel(band: BurnBand): string {
 export function burnBandColor(band: BurnBand): string {
 	switch (band) {
 		case 'free':
-			return 'text-teal-500';
+			return 'text-teal-700 dark:text-teal-300';
 		case 'excellent':
-			return 'text-cyan-500';
+			return 'text-cyan-700 dark:text-cyan-300';
 		case 'good':
-			return 'text-emerald-500';
+			return 'text-emerald-700 dark:text-emerald-300';
 		case 'moderate':
-			return 'text-amber-500';
+			return 'text-amber-700 dark:text-amber-300';
 		case 'high':
-			return 'text-orange-500';
+			return 'text-orange-700 dark:text-orange-300';
 		case 'extreme':
-			return 'text-red-500';
+			return 'text-red-700 dark:text-red-300';
 	}
 }

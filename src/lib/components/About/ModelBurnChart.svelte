@@ -42,7 +42,7 @@
 <Card.Root class="overflow-hidden">
 	<Card.Header>
 		<div class="flex items-center gap-2">
-			<TrendingUp class="size-4 text-primary" />
+			<TrendingUp class="size-4 text-primary dark:text-primary-strong" />
 			<Card.Title>The cost curve that pushed me to switch</Card.Title>
 		</div>
 		<Card.Description>

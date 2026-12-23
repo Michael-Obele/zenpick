@@ -123,7 +123,7 @@
 
 				{#if model.pricing.source === 'unknown'}
 					<div
-						class="mx-5 mb-2 rounded-lg border border-amber-500/20 bg-amber-500/5 p-2 text-xs text-amber-600"
+						class="mx-5 mb-2 rounded-lg border border-amber-500/20 bg-amber-500/5 p-2 text-xs text-amber-700 dark:text-amber-300"
 					>
 						Pricing source: unknown — contact OpenCode for accurate pricing
 					</div>

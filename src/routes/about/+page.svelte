@@ -170,7 +170,7 @@
 						Michael
 					</a>
 				</span>
-				<span class="text-muted-foreground/50" aria-hidden="true">·</span>
+				<span class="text-muted-foreground/90" aria-hidden="true">·</span>
 				<span>Open source · Free to use</span>
 			</p>
 
@@ -858,7 +858,7 @@ curl https://zp.svelte-apps.me/debug/export?section=models&format=json | jq .</c
 					<ChevronLeft class="size-4" />
 					Back to comparison
 				</a>
-				<span class="text-muted-foreground/30" aria-hidden="true">·</span>
+				<span class="text-muted-foreground/90" aria-hidden="true">·</span>
 				<a
 					href="https://github.com/Michael-Obele/zenpick"
 					target="_blank"

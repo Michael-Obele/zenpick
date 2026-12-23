@@ -111,7 +111,7 @@
 	<Dialog.Content class="flex max-h-[85vh] flex-col gap-0 p-0 sm:max-w-xl">
 		<Dialog.Header class="px-6 pt-6 pb-2">
 			<Dialog.Title class="flex items-center gap-2 text-lg">
-				<Info class="size-5 text-primary" />
+				<Info class="size-5 text-primary dark:text-primary-strong" />
 				How ZenPick works
 			</Dialog.Title>
 			<Dialog.Description>
@@ -144,7 +144,7 @@
 							<div class="rounded-xl border border-border/60 bg-muted/30 p-3.5">
 								<div class="mb-2 flex items-center gap-2.5">
 									<div class="flex size-8 items-center justify-center rounded-lg bg-primary/10">
-										<Icon class="size-4 text-primary" />
+										<Icon class="size-4 text-primary dark:text-primary-strong" />
 									</div>
 									<div>
 										<div class="text-sm font-semibold text-foreground">
@@ -174,7 +174,7 @@
 							{@const Icon = concept.icon}
 							<div class="rounded-xl border border-border/60 bg-muted/30 p-3.5">
 								<div class="mb-2 flex items-center gap-2">
-									<Icon class="size-4 text-primary" />
+									<Icon class="size-4 text-primary dark:text-primary-strong" />
 									<div class="text-sm font-semibold text-foreground">{concept.title}</div>
 								</div>
 								<p class="text-xs leading-relaxed text-muted-foreground">{concept.description}</p>

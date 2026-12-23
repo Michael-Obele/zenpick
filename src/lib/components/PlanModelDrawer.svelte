@@ -55,7 +55,7 @@
 		<div class="text-xs text-muted-foreground">{label}</div>
 		<div class="text-lg font-medium text-foreground tabular-nums">{value}</div>
 		{#if note}
-			<div class="text-[10px] text-muted-foreground/70">via {note}</div>
+			<div class="text-[10px] text-muted-foreground/90">via {note}</div>
 		{/if}
 	</div>
 {/snippet}

@@ -24,7 +24,7 @@
 		<span class="text-muted-foreground">${entry.pricing.outputPricePerM?.toFixed(2) ?? '—'}</span>
 	</div>
 {:else}
-	<span class="text-muted-foreground/40">—</span>
+	<span class="text-muted-foreground/90">—</span>
 {/if}
 {#if row.go && entry?.plan === 'go'}
 	<div class="flex items-center gap-1">

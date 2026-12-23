@@ -325,7 +325,7 @@
 				class="flex items-center gap-2 rounded-full border border-border bg-muted/40 px-3 py-1.5"
 			>
 				<DollarSign
-					class="size-3.5 {xMode === 'price' ? 'text-foreground' : 'text-muted-foreground/50'}"
+					class="size-3.5 {xMode === 'price' ? 'text-foreground' : 'text-muted-foreground/90'}"
 				/>
 				<Switch
 					id="x-mode"
@@ -334,7 +334,7 @@
 					aria-label="Toggle between burn score and price"
 				/>
 				<Flame
-					class="size-3.5 {xMode === 'burn' ? 'text-foreground' : 'text-muted-foreground/50'}"
+					class="size-3.5 {xMode === 'burn' ? 'text-foreground' : 'text-muted-foreground/90'}"
 				/>
 				<Label for="x-mode" class="cursor-pointer text-xs font-medium">
 					{xMode === 'burn' ? 'Burn score' : 'Price'}

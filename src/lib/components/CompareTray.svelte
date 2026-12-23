@@ -31,7 +31,7 @@
 			-->
 			<div class="flex min-w-0 flex-1 items-center gap-2">
 				<div class="flex shrink-0 items-center gap-2 text-sm font-medium text-foreground">
-					<GitCompare class="size-4 text-primary" />
+					<GitCompare class="size-4 text-primary dark:text-primary-strong" />
 					<span>Compare ({entries.length}/{MAX_COMPARE})</span>
 				</div>
 				<div

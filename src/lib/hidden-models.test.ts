@@ -4,6 +4,7 @@ import {
 	allRowsHidden,
 	cleanHiddenKeys,
 	hiddenCatalogRows,
+	hiddenModelEntries,
 	toggleHiddenKey,
 	visibleCatalogRows
 } from './hidden-models';
@@ -74,5 +75,20 @@ describe('catalog visibility', () => {
 			['kimi', 'Kimi K3'],
 			['glm', 'GLM']
 		]);
+	});
+});
+
+describe('hiddenModelEntries', () => {
+	const rows = [row('kimi', 'Kimi K3'), row('claude', 'Claude')];
+
+	it('names catalog rows and still lists a stale key so it can be undone', () => {
+		expect(hiddenModelEntries(rows, ['stale', 'claude'])).toEqual([
+			{ key: 'claude', name: 'Claude' },
+			{ key: 'stale', name: 'stale' }
+		]);
+	});
+
+	it('is empty when nothing is stored', () => {
+		expect(hiddenModelEntries(rows, [])).toEqual([]);
 	});
 });

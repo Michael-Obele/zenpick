@@ -43,6 +43,27 @@ export function hiddenCatalogRows(rows: CatalogRow[], hiddenKeys: string[]): Cat
 	return rows.filter((row) => hidden.has(row.key));
 }
 
+/**
+ * Every stored hidden key as a restorable entry.
+ *
+ * The catalog supplies the display name when it still carries the model;
+ * a key whose model left the catalog is listed under its raw key instead of
+ * silently disappearing. Otherwise a stale key could never be undone.
+ */
+export function hiddenModelEntries(
+	rows: CatalogRow[],
+	hiddenKeys: string[]
+): { key: string; name: string }[] {
+	if (hiddenKeys.length === 0) return [];
+	const inCatalog = hiddenCatalogRows(rows, hiddenKeys).map((row) => ({
+		key: row.key,
+		name: row.name
+	}));
+	const known = new Set(inCatalog.map((entry) => entry.key));
+	const leftovers = hiddenKeys.filter((key) => !known.has(key)).map((key) => ({ key, name: key }));
+	return [...inCatalog, ...leftovers];
+}
+
 /** The rows the table, its counts and its rankings are allowed to see. */
 export function visibleCatalogRows(rows: CatalogRow[], hiddenKeys: string[]): CatalogRow[] {
 	if (hiddenKeys.length === 0) return rows;

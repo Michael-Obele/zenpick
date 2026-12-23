@@ -54,7 +54,7 @@
 								></div>
 							</div>
 						{:else}
-							<span class="text-muted-foreground/30">—</span>
+							<span class="text-muted-foreground/90">—</span>
 						{/if}
 					</td>
 				</tr>

@@ -267,7 +267,7 @@
 	<Card.Header class="pb-3">
 		<div class="flex items-start gap-3">
 			<span
-				class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/10"
+				class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/10 dark:text-primary-strong"
 				aria-hidden="true"
 			>
 				<Target class="size-4" />
@@ -316,7 +316,7 @@
 				max={effectiveMax}
 				step={sliderStep}
 			/>
-			<div class="flex justify-between text-xs text-muted-foreground/50">
+			<div class="flex justify-between text-xs text-muted-foreground/90">
 				<span>1K</span>
 				<span class="tabular-nums">{formatTokens(effectiveMax)}</span>
 			</div>
@@ -343,7 +343,7 @@
 								? 'font-medium text-destructive'
 								: isNearLimit
 									? 'font-medium text-amber-600 dark:text-amber-400'
-									: 'text-muted-foreground/60'
+									: 'text-muted-foreground/90'
 						)}
 					>
 						{usagePct}% of context
@@ -369,7 +369,7 @@
 			<div class="flex items-center justify-between">
 				<Label for="recommend-cached" class="text-sm text-muted-foreground">Cached reads</Label>
 				{#if selectedModel && !hasCachedPricing}
-					<span class="text-xs text-muted-foreground/60">Not available for this model</span>
+					<span class="text-xs text-muted-foreground/90">Not available for this model</span>
 				{:else}
 					<span class="text-sm font-medium text-foreground tabular-nums">
 						{cachedPctValue}%
@@ -386,7 +386,7 @@
 				step={5}
 				disabled={!hasCachedPricing}
 			/>
-			<div class="flex justify-between text-xs text-muted-foreground/50">
+			<div class="flex justify-between text-xs text-muted-foreground/90">
 				<span>No cache</span>
 				<span>90% cached</span>
 			</div>
@@ -428,7 +428,9 @@
 			>
 				<div class="flex flex-wrap items-baseline justify-between gap-2">
 					<div>
-						<div class="mb-1 text-xs font-medium tracking-wider text-primary uppercase">
+						<div
+							class="mb-1 text-xs font-medium tracking-wider text-primary uppercase dark:text-primary-strong"
+						>
 							Best fit for these assumptions
 						</div>
 						<div class="text-lg font-semibold text-foreground">
@@ -461,21 +463,21 @@
 						<div class="text-lg font-medium text-foreground tabular-nums">
 							{fmtRequests(quotaEstimates?.per5h)}
 						</div>
-						<div class="text-xs text-muted-foreground/60">requests</div>
+						<div class="text-xs text-muted-foreground/90">requests</div>
 					</div>
 					<div class="rounded-lg border border-border bg-background/60 p-2.5 text-center">
 						<div class="mb-1 text-xs text-muted-foreground">Week</div>
 						<div class="text-lg font-medium text-foreground tabular-nums">
 							{fmtRequests(quotaEstimates?.perWeek)}
 						</div>
-						<div class="text-xs text-muted-foreground/60">requests</div>
+						<div class="text-xs text-muted-foreground/90">requests</div>
 					</div>
 					<div class="rounded-lg border border-border bg-background/60 p-2.5 text-center">
 						<div class="mb-1 text-xs text-muted-foreground">Month</div>
 						<div class="text-lg font-medium text-foreground tabular-nums">
 							{fmtRequests(quotaEstimates?.perMonth)}
 						</div>
-						<div class="text-xs text-muted-foreground/60">requests</div>
+						<div class="text-xs text-muted-foreground/90">requests</div>
 					</div>
 				</div>
 
@@ -483,7 +485,7 @@
 				{#if recommendation.top.length > 1}
 					<div class="space-y-2 border-t border-primary/10 pt-3">
 						<div
-							class="flex items-center gap-1.5 text-xs font-medium tracking-wider text-muted-foreground/70 uppercase"
+							class="flex items-center gap-1.5 text-xs font-medium tracking-wider text-muted-foreground/90 uppercase"
 						>
 							<Layers class="size-3" />
 							Also consider
@@ -497,11 +499,11 @@
 									aria-label={`Compare ${alt.model.name} instead`}
 								>
 									{alt.model.name}
-									<span class="text-muted-foreground/50 tabular-nums">{alt.score.toFixed(1)}</span>
+									<span class="text-muted-foreground/90 tabular-nums">{alt.score.toFixed(1)}</span>
 								</button>
 							{/each}
 						</div>
-						<p class="text-xs text-muted-foreground/60">
+						<p class="text-xs text-muted-foreground/90">
 							Ranked by the same fit · quota · quality blend. Click one to compare it directly.
 						</p>
 					</div>

@@ -33,7 +33,7 @@
 				>{value == null ? '—' : value.toFixed(1)}</span
 			>
 			{#if m.go?.gamefeel}
-				<span class="text-[10px] text-muted-foreground/70">{m.go.gamefeel.effort}</span>
+				<span class="text-[10px] text-muted-foreground/90">{m.go.gamefeel.effort}</span>
 			{/if}
 		</div>
 	{/snippet}

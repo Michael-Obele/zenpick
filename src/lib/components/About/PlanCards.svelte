@@ -51,7 +51,7 @@
 								{source.label}
 							</a>
 							{#if index < plan.sources.length - 1}
-								<span class="text-muted-foreground/50" aria-hidden="true">·</span>
+								<span class="text-muted-foreground/90" aria-hidden="true">·</span>
 							{/if}
 						{/each}
 					</p>

@@ -24,5 +24,5 @@
 		<span class="text-xs text-muted-foreground tabular-nums">{score}</span>
 	</div>
 {:else}
-	<span class="text-muted-foreground/40">—</span>
+	<span class="text-muted-foreground/90">—</span>
 {/if}
