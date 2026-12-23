@@ -1,5 +1,10 @@
 # GitHub Copilot Instructions - Standard Project Template
 
+## Instruction Precedence
+
+- The user's explicit instructions in the current conversation override anything in this file. Treat these notes as defaults for when nothing more specific was asked.
+- When a direct request conflicts with a rule here, follow the request and say which rule was overridden, so the deviation is visible rather than silent.
+
 ## Tech Stack & Architecture
 
 - **Runtime & Tooling**: Vite+ (`vp`) is the toolchain and entry point — Vite, Rolldown, Vitest, Oxlint, Oxfmt, tsdown and Vite Task behind one CLI, with package management delegated to Bun. Project scripts run via `vpr <script>` (`vpr` = `vp run`). See **Using Vite+** at the end of this file.
